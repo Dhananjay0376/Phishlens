@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Models (large files)
+*.pt
+*.pth
+*.bin
+*.onnx
+vision/models/*.pt
+nlp/models/
+
+# Screenshots (temp)
+vision/screenshots/
+
+# Node
+node_modules/
+backend/dashboard/node_modules/
+backend/dashboard/dist/
+backend/dashboard/.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Supabase
+*.env.local
