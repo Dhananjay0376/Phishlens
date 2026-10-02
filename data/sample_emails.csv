@@ -1,0 +1,9 @@
+text,label
+"Dear user, your PayPal account has been limited. Click here to verify immediately or your account will be suspended.",phishing
+"Your Microsoft 365 subscription has expired. Confirm your payment details within 24 hours to avoid losing access.",phishing
+"URGENT: Unusual sign-in activity detected on your account. Verify now to prevent permanent suspension.",phishing
+"Hi team, please review the attached Q3 report and share your feedback by Friday.",legitimate
+"Your Amazon order #112-3456789 has been shipped. Expected delivery: Nov 30.",legitimate
+"Chase Bank Alert: We noticed suspicious activity on your debit card. Click to verify your identity immediately.",phishing
+"Monthly newsletter: Top 10 Python tips for developers — issue #42",legitimate
+"Your Apple ID has been locked due to multiple failed sign-in attempts. Unlock now.",phishing

@@ -1,0 +1,9 @@
+url,label,source
+http://paypa1-verify.com/login,phishing,manual
+http://micr0s0ft-login.xyz/account,phishing,manual
+https://www.paypal.com/signin,legitimate,manual
+https://login.microsoftonline.com,legitimate,manual
+http://secure-bankofamerica.tk/verify,phishing,manual
+http://apple-id-locked.ml/unlock,phishing,manual
+https://www.google.com/accounts,legitimate,manual
+http://netflix-billing-update.xyz/pay,phishing,manual
