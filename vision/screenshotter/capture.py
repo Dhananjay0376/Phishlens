@@ -7,7 +7,13 @@ import asyncio
 import os
 import time
 from pathlib import Path
-from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
+try:
+    from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
+    HAS_PLAYWRIGHT = True
+except ImportError:
+    async_playwright = None
+    PlaywrightTimeout = Exception
+    HAS_PLAYWRIGHT = False
 
 
 SCREENSHOTS_DIR = Path(__file__).parent.parent / "screenshots"
@@ -39,6 +45,16 @@ async def capture_screenshot_async(url: str, output_path: str = None) -> dict:
         timestamp = int(time.time())
         safe_name = url.replace("://", "_").replace("/", "_").replace(".", "_")[:60]
         output_path = str(SCREENSHOTS_DIR / f"{safe_name}_{timestamp}.png")
+
+    if not HAS_PLAYWRIGHT:
+        return {
+            "success": False,
+            "screenshot_path": None,
+            "final_url": url,
+            "page_title": "",
+            "load_time_ms": 0,
+            "error": "Playwright is not installed"
+        }
 
     result = {
         "success": False,
