@@ -10,7 +10,10 @@ import numpy as np
 import imagehash
 from pathlib import Path
 from PIL import Image
-from skimage.metrics import structural_similarity as ssim
+try:
+    from skimage.metrics import structural_similarity as ssim
+except ImportError:
+    ssim = None
 from typing import Optional
 
 
@@ -62,8 +65,13 @@ def _ssim_similarity(img1_path: str, img2_path: str,
         img1 = cv2.resize(img1, resize_to)
         img2 = cv2.resize(img2, resize_to)
 
-        score, _ = ssim(img1, img2, full=True)
-        return max(0.0, float(score))
+        if ssim is not None:
+            score, _ = ssim(img1, img2, full=True)
+            return max(0.0, float(score))
+        else:
+            # Fallback to OpenCV normalized correlation when skimage is absent
+            res = cv2.matchTemplate(img1, img2, cv2.TM_CCOEFF_NORMED)
+            return max(0.0, float(res[0][0]))
     except Exception:
         return 0.0
 
