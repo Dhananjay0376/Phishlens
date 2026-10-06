@@ -7,3 +7,23 @@ import re
 import email
 from email import policy
 from typing import Optional
+
+URL_REGEX = re.compile(
+    r'https?://[^\s<>"\']+|www\.[^\s<>"\']+',
+    re.IGNORECASE
+)
+
+
+def _extract_subject(msg: email.message.Message) -> str:
+    """Extract and decode email subject header."""
+    subject = msg.get("Subject", "")
+    if subject:
+        decoded_parts = email.header.decode_header(subject)
+        parts = []
+        for part, charset in decoded_parts:
+            if isinstance(part, bytes):
+                parts.append(part.decode(charset or "utf-8", errors="replace"))
+            else:
+                parts.append(str(part))
+        return " ".join(parts).strip()
+    return ""
