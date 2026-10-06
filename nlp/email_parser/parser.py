@@ -27,3 +27,15 @@ def _extract_subject(msg: email.message.Message) -> str:
                 parts.append(str(part))
         return " ".join(parts).strip()
     return ""
+
+
+def _extract_sender(msg: email.message.Message) -> dict:
+    """Extract sender name and email address from From header."""
+    from_header = msg.get("From", "")
+    name, addr = email.utils.parseaddr(from_header)
+    domain = addr.split("@")[-1].lower() if "@" in addr else ""
+    return {
+        "sender_name": name.strip(),
+        "sender_email": addr.strip().lower(),
+        "sender_domain": domain
+    }
