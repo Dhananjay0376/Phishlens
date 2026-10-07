@@ -39,3 +39,29 @@ def _extract_sender(msg: email.message.Message) -> dict:
         "sender_email": addr.strip().lower(),
         "sender_domain": domain
     }
+
+
+def _extract_body(msg: email.message.Message) -> str:
+    """
+    Extract plain text body from email.
+    Prefers text/plain, falls back to stripping HTML from text/html.
+    """
+    body = ""
+    if msg.is_multipart():
+        for part in msg.walk():
+            ctype = part.get_content_type()
+            disposition = str(part.get("Content-Disposition", ""))
+            if ctype == "text/plain" and "attachment" not in disposition:
+                charset = part.get_content_charset() or "utf-8"
+                body = part.get_payload(decode=True).decode(charset, errors="replace")
+                break
+            elif ctype == "text/html" and not body and "attachment" not in disposition:
+                charset = part.get_content_charset() or "utf-8"
+                raw_html = part.get_payload(decode=True).decode(charset, errors="replace")
+                body = re.sub(r"<[^>]+>", " ", raw_html)
+    else:
+        charset = msg.get_content_charset() or "utf-8"
+        payload = msg.get_payload(decode=True)
+        if payload:
+            body = payload.decode(charset, errors="replace")
+    return " ".join(body.split())
