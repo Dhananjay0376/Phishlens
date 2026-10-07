@@ -134,3 +134,28 @@ def parse_email_string(raw: str) -> dict:
         "body": body,
         "links": _extract_links(body, msg)
     }
+
+
+def parse_eml_file(filepath: str) -> dict:
+    """
+    Parse a .eml file from disk.
+
+    Args:
+        filepath: Path to .eml file
+
+    Returns:
+        Same structure as parse_email_string()
+    """
+    with open(filepath, "rb") as f:
+        raw = f.read().decode("utf-8", errors="replace")
+    return parse_email_string(raw)
+
+
+if __name__ == "__main__":
+    import sys, json
+    if len(sys.argv) > 1:
+        result = parse_eml_file(sys.argv[1])
+    else:
+        sample = "Subject: Verify your account\nFrom: support@paypa1.com\n\nYour account is at risk. Click http://paypa1-verify.tk/login now."
+        result = parse_email_string(sample)
+    print(json.dumps(result, indent=2))
