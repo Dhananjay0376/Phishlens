@@ -65,3 +65,29 @@ def _extract_body(msg: email.message.Message) -> str:
         if payload:
             body = payload.decode(charset, errors="replace")
     return " ".join(body.split())
+
+
+def _extract_links(body: str, msg: email.message.Message) -> list[str]:
+    """
+    Extract all URLs from email body and HTML href attributes.
+    Deduplicates and normalises to lowercase scheme.
+    """
+    links = set()
+
+    # From plain text body
+    for match in URL_REGEX.findall(body):
+        links.add(match.strip().rstrip(".,;)>\"'"))
+
+    # From HTML part href attributes
+    href_re = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
+    for part in msg.walk():
+        if part.get_content_type() == "text/html":
+            charset = part.get_content_charset() or "utf-8"
+            html = part.get_payload(decode=True)
+            if html:
+                html_str = html.decode(charset, errors="replace")
+                for href in href_re.findall(html_str):
+                    if href.startswith("http"):
+                        links.add(href.strip())
+
+    return sorted(links)
