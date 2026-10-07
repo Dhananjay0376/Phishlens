@@ -91,3 +91,46 @@ def _extract_links(body: str, msg: email.message.Message) -> list[str]:
                         links.add(href.strip())
 
     return sorted(links)
+
+
+def parse_email_string(raw: str) -> dict:
+    """
+    Parse a raw email string into structured components.
+
+    Args:
+        raw: Raw email string (RFC 2822 format or plain text body)
+
+    Returns:
+        {
+            "subject": str,
+            "sender_name": str,
+            "sender_email": str,
+            "sender_domain": str,
+            "body": str,
+            "links": list[str]
+        }
+    """
+    try:
+        msg = email.message_from_string(raw, policy=policy.compat32)
+    except Exception:
+        # Treat as plain text body if parsing fails
+        return {
+            "subject": "",
+            "sender_name": "",
+            "sender_email": "",
+            "sender_domain": "",
+            "body": raw.strip(),
+            "links": URL_REGEX.findall(raw)
+        }
+
+    body = _extract_body(msg)
+    sender = _extract_sender(msg)
+
+    return {
+        "subject": _extract_subject(msg),
+        "sender_name": sender["sender_name"],
+        "sender_email": sender["sender_email"],
+        "sender_domain": sender["sender_domain"],
+        "body": body,
+        "links": _extract_links(body, msg)
+    }
