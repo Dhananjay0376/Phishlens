@@ -63,3 +63,22 @@ def _get_subdomain_depth(hostname: str) -> int:
     """Return subdomain depth (number of dots minus 1 for TLD)."""
     parts = hostname.split(".")
     return max(0, len(parts) - 2)
+def _is_suspicious_tld(hostname: str) -> bool:
+    """Check if the domain uses a TLD commonly associated with phishing."""
+    for tld in SUSPICIOUS_TLDS:
+        if hostname.lower().endswith(tld):
+            return True
+    return False
+
+
+def _is_ip_address_url(hostname: str) -> bool:
+    """Return True if URL uses a raw IP instead of a domain name."""
+    ip_pattern = re.compile(
+        r"^(\d{1,3}\.){3}\d{1,3}$"
+    )
+    return bool(ip_pattern.match(hostname))
+
+
+def _is_url_too_long(url: str) -> bool:
+    """Flag URLs longer than MAX_SAFE_URL_LENGTH as suspicious."""
+    return len(url) > MAX_SAFE_URL_LENGTH
