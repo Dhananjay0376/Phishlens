@@ -82,3 +82,68 @@ def _is_ip_address_url(hostname: str) -> bool:
 def _is_url_too_long(url: str) -> bool:
     """Flag URLs longer than MAX_SAFE_URL_LENGTH as suspicious."""
     return len(url) > MAX_SAFE_URL_LENGTH
+def extract_url_features(url: str) -> dict:
+    """
+    Extract all phishing-indicative features from a URL.
+
+    Args:
+        url: Full URL string
+
+    Returns:
+        {
+            "domain": str,
+            "domain_age_days": int,
+            "brand_similarity_score": float,
+            "closest_brand": str,
+            "special_char_count": int,
+            "subdomain_depth": int,
+            "is_suspicious_tld": bool,
+            "is_ip_url": bool,
+            "is_url_too_long": bool,
+            "url_suspicion_score": float    # Combined 0.0–1.0
+        }
+    """
+    try:
+        parsed = urlparse(url if "://" in url else "http://" + url)
+        hostname = parsed.hostname or ""
+    except Exception:
+        hostname = ""
+
+    domain = hostname
+    age = _get_domain_age_days(domain)
+    closest_brand, brand_sim = _brand_similarity_score(domain)
+    special_chars = _count_special_chars(url)
+    subdomain_depth = _get_subdomain_depth(hostname)
+    suspicious_tld = _is_suspicious_tld(hostname)
+    is_ip = _is_ip_address_url(hostname)
+    too_long = _is_url_too_long(url)
+
+    # Heuristic suspicion score
+    score = 0.0
+    score += brand_sim * 0.35
+    score += min(special_chars / 10, 1.0) * 0.15
+    score += min(subdomain_depth / 3, 1.0) * 0.10
+    score += 0.20 if suspicious_tld else 0.0
+    score += 0.15 if is_ip else 0.0
+    score += 0.05 if too_long else 0.0
+    if age != -1:
+        score += max(0.0, (1.0 - age / 365)) * 0.20
+
+    return {
+        "domain": domain,
+        "domain_age_days": age,
+        "brand_similarity_score": brand_sim,
+        "closest_brand": closest_brand,
+        "special_char_count": special_chars,
+        "subdomain_depth": subdomain_depth,
+        "is_suspicious_tld": suspicious_tld,
+        "is_ip_url": is_ip,
+        "is_url_too_long": too_long,
+        "url_suspicion_score": round(min(score, 1.0), 4)
+    }
+
+
+if __name__ == "__main__":
+    import sys, json
+    test = sys.argv[1] if len(sys.argv) > 1 else "http://paypa1-verify.tk/login"
+    print(json.dumps(extract_url_features(test), indent=2))
