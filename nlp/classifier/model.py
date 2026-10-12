@@ -37,3 +37,42 @@ def detect_urgency(text: str) -> dict:
         "urgency_score": round(score, 4),
         "matched_keywords": matched
     }
+def detect_impersonation(text: str, subject: str = "") -> dict:
+    """
+    Detect brand impersonation in email body and subject.
+    Returns the most prominently mentioned brand.
+
+    Returns:
+        {
+            "impersonation_detected": str | None,
+            "all_mentioned_brands": list[str]
+        }
+    """
+    combined = (text + " " + subject).lower()
+    found: dict[str, int] = {}
+
+    for brand, keywords in IMPERSONATION_KEYWORDS.items():
+        count = sum(combined.count(kw) for kw in keywords)
+        if count > 0:
+            found[brand] = count
+
+    if not found:
+        return {"impersonation_detected": None, "all_mentioned_brands": []}
+
+    top_brand = max(found, key=found.get)
+    return {
+        "impersonation_detected": top_brand,
+        "all_mentioned_brands": list(found.keys())
+    }
+
+
+def detect_sender_domain_mismatch(impersonated_brand: Optional[str],
+                                   sender_domain: str) -> bool:
+    """
+    Check if sender domain doesn't match the brand they claim to represent.
+    E.g. email claims to be Microsoft but sends from paypa1.com.
+    """
+    if not impersonated_brand or not sender_domain:
+        return False
+    brand_lower = impersonated_brand.lower()
+    return brand_lower not in sender_domain.lower()
