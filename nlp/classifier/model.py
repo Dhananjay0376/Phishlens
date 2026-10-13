@@ -87,3 +87,33 @@ class PhishingClassifier:
         self.tokenizer = None
         self.is_loaded = False
         self._model_path = MODEL_DIR / "distilbert_phishing"
+
+    def load_model(self) -> bool:
+        """
+        Load fine-tuned DistilBERT model from disk.
+        Returns True if successful, False if model files not found.
+        """
+        if not self._model_path.exists():
+            logger.warning(
+                f"Model not found at {self._model_path}. "
+                "Using rule-based fallback. Run nlp/notebooks/train_classifier.ipynb to train."
+            )
+            return False
+        try:
+            from transformers import DistilBertTokenizer, DistilBertForSequenceClassification
+            import torch
+            self.tokenizer = DistilBertTokenizer.from_pretrained(str(self._model_path))
+            self.model = DistilBertForSequenceClassification.from_pretrained(str(self._model_path))
+            self.model.eval()
+            self.is_loaded = True
+            logger.info("PhishingClassifier model loaded successfully.")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to load model: {e}")
+            return False
+
+    def _preprocess(self, text: str) -> str:
+        """Normalize text before feeding to model."""
+        text = re.sub(r'\s+', ' ', text).strip()
+        text = text[:512]  # DistilBERT max token limit
+        return text
