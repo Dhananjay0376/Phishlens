@@ -76,3 +76,14 @@ def detect_sender_domain_mismatch(impersonated_brand: Optional[str],
         return False
     brand_lower = impersonated_brand.lower()
     return brand_lower not in sender_domain.lower()
+class PhishingClassifier:
+    """
+    DistilBERT-based text classifier for phishing email detection.
+    Falls back to rule-based scoring if model is not loaded.
+    """
+
+    def __init__(self):
+        self.model = None
+        self.tokenizer = None
+        self.is_loaded = False
+        self._model_path = MODEL_DIR / "distilbert_phishing"
