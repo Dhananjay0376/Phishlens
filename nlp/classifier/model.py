@@ -117,3 +117,40 @@ class PhishingClassifier:
         text = re.sub(r'\s+', ' ', text).strip()
         text = text[:512]  # DistilBERT max token limit
         return text
+    def predict(self, text: str) -> float:
+        """
+        Predict phishing probability for a text.
+        Uses DistilBERT if loaded, otherwise falls back to rule-based score.
+
+        Returns:
+            float: Phishing probability 0.0 to 1.0
+        """
+        text = self._preprocess(text)
+        if self.is_loaded:
+            return self._bert_predict(text)
+        return self._fallback_predict(text)
+
+    def _bert_predict(self, text: str) -> float:
+        """Run text through fine-tuned DistilBERT and return phishing probability."""
+        import torch
+        inputs = self.tokenizer(
+            text, return_tensors="pt",
+            truncation=True, padding=True, max_length=512
+        )
+        with torch.no_grad():
+            logits = self.model(**inputs).logits
+        probs = torch.softmax(logits, dim=-1)
+        # Assumes label 1 = phishing
+        return round(float(probs[0][1]), 4)
+
+    def _fallback_predict(self, text: str) -> float:
+        """
+        Rule-based fallback when model is not loaded.
+        Uses urgency keyword density as phishing probability.
+        """
+        urgency = detect_urgency(text)
+        return urgency["urgency_score"]
+
+
+# Singleton instance
+classifier = PhishingClassifier()
