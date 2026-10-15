@@ -116,3 +116,28 @@ def analyze_email(text: str, url: str = "") -> dict:
         "matched_urgency_keywords": matched_keywords,
         "extracted_urls": extracted_urls
     }
+
+
+def analyze_eml(filepath: str, url: str = "") -> dict:
+    """Convenience wrapper to parse and analyze a .eml file directly."""
+    with open(filepath, "rb") as f:
+        raw_text = f.read().decode("utf-8", errors="replace")
+    return analyze_email(raw_text, url)
+
+
+if __name__ == "__main__":
+    import sys
+    import json
+
+    sample_email = (
+        "Subject: URGENT: Verify your PayPal account immediately!\n"
+        "From: security-alerts@paypa1-update.com\n\n"
+        "Dear Customer, unusual activity was detected on your account. "
+        "Your account will be suspended within 24 hours. "
+        "Click here immediately to confirm your details: http://paypa1-verify.tk/login"
+    )
+
+    print("Running PhishLens NLP analysis on test email...")
+    result = analyze_email(sample_email)
+    print(json.dumps(result, indent=2))
+
