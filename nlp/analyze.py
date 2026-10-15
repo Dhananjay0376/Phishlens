@@ -16,3 +16,27 @@ from .classifier.model import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Scoring weights for NLP risk synthesis
+WEIGHT_TEXT_CLASSIFIER = 0.40
+WEIGHT_URL_SUSPICION   = 0.35
+WEIGHT_URGENCY_SIGNALS = 0.15
+WEIGHT_DOMAIN_MISMATCH = 0.10
+
+
+def calculate_nlp_phishing_score(
+    text_prob: float,
+    url_score: float,
+    urgency_score: float,
+    domain_mismatch: bool
+) -> float:
+    """
+    Compute weighted aggregate NLP phishing probability score (0.0 to 1.0).
+    """
+    score = (
+        (text_prob * WEIGHT_TEXT_CLASSIFIER) +
+        (url_score * WEIGHT_URL_SUSPICION) +
+        (urgency_score * WEIGHT_URGENCY_SIGNALS) +
+        (0.10 if domain_mismatch else 0.0)
+    )
+    return round(min(max(score, 0.0), 1.0), 4)
