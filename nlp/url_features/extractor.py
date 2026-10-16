@@ -36,18 +36,27 @@ def _get_domain_age_days(domain: str) -> int:
     return -1
 
 
+def _compute_string_similarity(s1: str, s2: str) -> float:
+    """Compute string similarity using Levenshtein or difflib fallback."""
+    try:
+        from Levenshtein import ratio
+        return float(ratio(s1, s2))
+    except ImportError:
+        import difflib
+        return difflib.SequenceMatcher(None, s1, s2).ratio()
+
+
 def _brand_similarity_score(domain: str) -> tuple[str, float]:
     """
     Compute max Levenshtein similarity between domain and known brand names.
     Returns (closest_brand, similarity_score 0.0-1.0).
     """
-    from Levenshtein import ratio
     best_brand = ""
     best_score = 0.0
     # Strip subdomains — compare only registrable domain part
     base = domain.split(".")[-2] if domain.count(".") >= 1 else domain
     for brand in KNOWN_BRANDS:
-        score = ratio(base.lower(), brand.lower())
+        score = _compute_string_similarity(base.lower(), brand.lower())
         if score > best_score:
             best_score = score
             best_brand = brand
