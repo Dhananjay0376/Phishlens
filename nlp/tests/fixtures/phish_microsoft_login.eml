@@ -1,0 +1,17 @@
+From: "Microsoft Security Team" <admin@micros0ft-support.xyz>
+To: employee@company.com
+Subject: Action Required: Your Office 365 password expires in 2 hours
+Date: Thu, 17 Oct 2026 14:10:00 +0000
+Content-Type: text/html; charset="utf-8"
+
+<!DOCTYPE html>
+<html>
+<body>
+<p>Dear Valued User,</p>
+<p>Your <b>Office 365</b> organizational password will expire today. To keep access to your emails and files, you must retain your existing credentials.</p>
+<p>Click below immediately to update your information:</p>
+<p><a href="http://192.168.1.100/microsoft-login/auth.php">Keep My Same Password</a></p>
+<p>Failure to do so will result in account suspension within 24 hours.</p>
+<p>Regards,<br>Microsoft 365 Security Department</p>
+</body>
+</html>
