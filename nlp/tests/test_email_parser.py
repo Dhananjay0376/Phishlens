@@ -22,3 +22,26 @@ def test_parse_simple_email_headers():
     assert result["sender_email"] == "john@example.com"
     assert result["sender_domain"] == "example.com"
     assert "meet at 10am" in result["body"]
+
+
+def test_parse_links_from_text_and_html():
+    raw = (
+        "From: alerts@bank.com\n"
+        "Subject: Notice\n"
+        "Content-Type: text/html; charset=utf-8\n\n"
+        "<html><body>Click <a href='https://bank-login.com/auth'>here</a> or visit http://bank.com directly.</body></html>"
+    )
+    result = parse_email_string(raw)
+    assert "https://bank-login.com/auth" in result["links"]
+    assert "http://bank.com" in result["links"]
+    assert "Click here or visit" in result["body"]
+
+
+def test_parse_plain_string_fallback():
+    raw = "Just a plain body without email headers. Check https://phishing.site"
+    result = parse_email_string(raw)
+    assert result["subject"] == ""
+    assert result["sender_email"] == ""
+    assert "https://phishing.site" in result["links"]
+    assert "plain body" in result["body"]
+
