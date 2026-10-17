@@ -45,3 +45,14 @@ def test_parse_plain_string_fallback():
     assert "https://phishing.site" in result["links"]
     assert "plain body" in result["body"]
 
+
+def test_parse_eml_fixture_urgent():
+    fixture_path = FIXTURES_DIR / "phish_paypal_urgent.eml"
+    result = parse_eml_file(str(fixture_path))
+    assert "PayPal" in result["subject"]
+    assert result["sender_email"] == "security-alerts@paypa1-update.com"
+    assert result["sender_domain"] == "paypa1-update.com"
+    assert "http://paypa1-verify.tk/login" in result["links"]
+    assert "unusual activity" in result["body"]
+
+
