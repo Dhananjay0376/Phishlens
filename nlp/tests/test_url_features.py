@@ -26,3 +26,18 @@ def test_suspicious_tld_and_ip():
     assert _is_ip_address_url("192.168.1.1") is True
     assert _is_ip_address_url("login.paypal.com") is False
 
+
+def test_extract_url_features_composite_score():
+    # Dangerous phishing URL
+    phish = extract_url_features("http://paypa1-update.tk/login/verify.php?token=123")
+    assert phish["brand_similarity_score"] > 0.8
+    assert phish["is_suspicious_tld"] is True
+    assert phish["url_suspicion_score"] >= 0.50
+
+    # Benign URL
+    legit = extract_url_features("https://github.com/Dhananjay0376/Phishlens")
+    assert legit["is_suspicious_tld"] is False
+    assert legit["is_ip_url"] is False
+    assert legit["url_suspicion_score"] < 0.40
+
+
