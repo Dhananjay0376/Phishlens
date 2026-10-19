@@ -44,3 +44,15 @@ def test_sender_domain_mismatch():
     assert detect_sender_domain_mismatch(None, "paypal.com") is False
     assert detect_sender_domain_mismatch("PayPal", "") is False
 
+
+def test_classifier_fallback_prediction():
+    urgent_sample = "Action required: Account suspended! Update your information within 24 hours."
+    prob = classifier.predict(urgent_sample)
+    assert 0.0 <= prob <= 1.0
+    assert prob > 0.15
+
+    benign_sample = "Just following up on yesterday's discussion regarding project timeline."
+    prob_benign = classifier.predict(benign_sample)
+    assert prob_benign < 0.20
+
+
