@@ -53,3 +53,16 @@ def test_analyze_email_clean_communication():
     assert result["url_suspicion_score"] < 0.20
     assert result["nlp_phishing_score"] < 0.20
 
+
+def test_analyze_eml_fixtures():
+    phish_path = FIXTURES_DIR / "phish_paypal_urgent.eml"
+    legit_path = FIXTURES_DIR / "legit_newsletter.eml"
+
+    phish_res = analyze_eml(str(phish_path))
+    legit_res = analyze_eml(str(legit_path))
+
+    assert phish_res["nlp_phishing_score"] > legit_res["nlp_phishing_score"]
+    assert phish_res["impersonation_detected"] == "PayPal"
+    assert legit_res["impersonation_detected"] is None
+
+
