@@ -24,3 +24,32 @@ def test_analyze_email_api_contract_structure():
     assert isinstance(result["url_suspicion_score"], float)
     assert isinstance(result["nlp_phishing_score"], float)
     assert 0.0 <= result["nlp_phishing_score"] <= 1.0
+
+
+def test_analyze_email_high_risk_phishing():
+    phish_email = (
+        "Subject: Urgent security alert: Your PayPal account has been locked\n"
+        "From: service@paypa1-security.tk\n\n"
+        "Dear customer, unauthorized access detected. Verify immediately within 24 hours "
+        "or account suspended. Click: http://paypa1-update.tk/login"
+    )
+    result = analyze_email(phish_email)
+    assert result["impersonation_detected"] == "PayPal"
+    assert result["urgency_score"] > 0.20
+    assert result["url_suspicion_score"] > 0.40
+    assert result["sender_domain_mismatch"] is True
+    assert result["nlp_phishing_score"] >= 0.45
+
+
+def test_analyze_email_clean_communication():
+    clean_email = (
+        "Subject: Team Sync Agenda\n"
+        "From: coworker@company.com\n\n"
+        "Hey everyone, please find the agenda for tomorrow's standup meeting."
+    )
+    result = analyze_email(clean_email, "https://company.com/wiki/agenda")
+    assert result["impersonation_detected"] is None
+    assert result["urgency_score"] == 0.0
+    assert result["url_suspicion_score"] < 0.20
+    assert result["nlp_phishing_score"] < 0.20
+
