@@ -13,23 +13,33 @@ _whois_cache: dict[str, int] = {}
 def _get_domain_age_days(domain: str) -> int:
     """
     Returns domain age in days using WHOIS lookup.
-    Returns -1 if lookup fails. Caches results to avoid repeat queries.
+    Returns -1 if lookup fails or when running in offline/fast mode.
+    Caches results to avoid repeat queries.
     """
+    if not domain or os.environ.get("PHISHLENS_FAST_MODE") == "1":
+        return -1
     if domain in _whois_cache:
         return _whois_cache[domain]
     try:
-        import whois
-        from datetime import datetime, timezone
-        w = whois.whois(domain)
-        creation = w.creation_date
-        if isinstance(creation, list):
-            creation = creation[0]
-        if creation:
-            if creation.tzinfo is None:
-                creation = creation.replace(tzinfo=timezone.utc)
-            age = (datetime.now(timezone.utc) - creation).days
-            _whois_cache[domain] = age
-            return age
+        import socket
+        # Set a short default socket timeout to prevent hanging on unreachable TLDs
+        orig_timeout = socket.getdefaulttimeout()
+        socket.setdefaulttimeout(2.0)
+        try:
+            import whois
+            from datetime import datetime, timezone
+            w = whois.whois(domain)
+            creation = w.creation_date
+            if isinstance(creation, list):
+                creation = creation[0]
+            if creation:
+                if creation.tzinfo is None:
+                    creation = creation.replace(tzinfo=timezone.utc)
+                age = (datetime.now(timezone.utc) - creation).days
+                _whois_cache[domain] = age
+                return age
+        finally:
+            socket.setdefaulttimeout(orig_timeout)
     except Exception:
         pass
     _whois_cache[domain] = -1
@@ -48,18 +58,22 @@ def _compute_string_similarity(s1: str, s2: str) -> float:
 
 def _brand_similarity_score(domain: str) -> tuple[str, float]:
     """
-    Compute max Levenshtein similarity between domain and known brand names.
+    Compute max similarity between domain tokens and known brand names.
+    Checks both full base domain and hyphen-delimited tokens (e.g. 'paypa1-update').
     Returns (closest_brand, similarity_score 0.0-1.0).
     """
     best_brand = ""
     best_score = 0.0
-    # Strip subdomains — compare only registrable domain part
+    # Strip subdomains — compare registrable domain part
     base = domain.split(".")[-2] if domain.count(".") >= 1 else domain
-    for brand in KNOWN_BRANDS:
-        score = _compute_string_similarity(base.lower(), brand.lower())
-        if score > best_score:
-            best_score = score
-            best_brand = brand
+    candidates = [base] + [p for p in base.split("-") if len(p) >= 3]
+
+    for cand in candidates:
+        for brand in KNOWN_BRANDS:
+            score = _compute_string_similarity(cand.lower(), brand.lower())
+            if score > best_score:
+                best_score = score
+                best_brand = brand
     return best_brand, round(best_score, 4)
 
 
