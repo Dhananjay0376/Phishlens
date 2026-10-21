@@ -63,7 +63,11 @@ def _extract_body(msg: email.message.Message) -> str:
         charset = msg.get_content_charset() or "utf-8"
         payload = msg.get_payload(decode=True)
         if payload:
-            body = payload.decode(charset, errors="replace")
+            raw = payload.decode(charset, errors="replace")
+            if msg.get_content_type() == "text/html" or "<html" in raw.lower():
+                body = re.sub(r"<[^>]+>", " ", raw)
+            else:
+                body = raw
     return " ".join(body.split())
 
 
