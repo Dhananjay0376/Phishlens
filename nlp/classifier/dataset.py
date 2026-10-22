@@ -64,3 +64,17 @@ HAM_TEMPLATES = [
         0
     )
 ]
+
+HOMOGLYPH_MAP = {
+    'o': '0', 'l': '1', 'i': '1', 'e': '3', 'a': '@'
+}
+
+
+def apply_homoglyph_attack(word: str) -> str:
+    """Simulate character substitution / homoglyph typosquatting."""
+    chars = list(word)
+    for i, c in enumerate(chars):
+        if c.lower() in HOMOGLYPH_MAP and random.random() < 0.4:
+            chars[i] = HOMOGLYPH_MAP[c.lower()]
+    return "".join(chars)
+
