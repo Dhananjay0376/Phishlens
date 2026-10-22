@@ -78,3 +78,44 @@ def apply_homoglyph_attack(word: str) -> str:
             chars[i] = HOMOGLYPH_MAP[c.lower()]
     return "".join(chars)
 
+
+def generate_synthetic_dataset(num_samples: int = 200, seed: int = 42) -> List[Tuple[str, int]]:
+    """
+    Generate synthetic balanced dataset of phishing (1) and legitimate (0) emails.
+    """
+    random.seed(seed)
+    brands = ["PayPal", "Microsoft", "Apple", "Google", "Amazon", "Netflix"]
+    phish_tlds = [".tk", ".ml", ".xyz", ".top"]
+    clean_tlds = [".com", ".org", ".net"]
+
+    dataset: List[Tuple[str, int]] = []
+    half = num_samples // 2
+
+    # Phishing samples
+    for _ in range(half):
+        template, label = random.choice(PHISH_TEMPLATES)
+        brand = random.choice(brands)
+        spoofed_brand = apply_homoglyph_attack(brand) if random.random() < 0.5 else brand
+        tld = random.choice(phish_tlds)
+        url = f"http://{spoofed_brand.lower()}-security{tld}/login"
+        text = template.format(brand=brand, url=url)
+        dataset.append((text, label))
+
+    # Benign samples
+    for _ in range(half):
+        template, label = random.choice(HAM_TEMPLATES)
+        brand = random.choice(brands)
+        tld = random.choice(clean_tlds)
+        url = f"https://{brand.lower()}{tld}/portal"
+        text = template.format(brand=brand, url=url)
+        dataset.append((text, label))
+
+    random.shuffle(dataset)
+    return dataset
+
+
+if __name__ == "__main__":
+    data = generate_synthetic_dataset(10)
+    print(f"Generated {len(data)} sample emails. Sample 1:\n{data[0][0]} -> Label: {data[0][1]}")
+
+
