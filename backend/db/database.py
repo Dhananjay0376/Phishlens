@@ -1,0 +1,35 @@
+"""
+PhishLens Backend — Async Database Configuration
+Sets up SQLAlchemy async engine, session factory, and FastAPI DB dependency.
+"""
+
+from typing import AsyncGenerator
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.orm import declarative_base
+from backend.app.config import settings
+
+engine = create_async_engine(
+    settings.DATABASE_URL,
+    echo=settings.DEBUG,
+    future=True,
+    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
+)
+
+async_session_factory = async_sessionmaker(
+    bind=engine,
+    autocommit=False,
+    autoflush=False,
+    expire_on_commit=False,
+    class_=AsyncSession
+)
+
+Base = declarative_base()
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency to yield an async database session per request."""
+    async with async_session_factory() as session:
+        try:
+            yield session
+        finally:
+            await session.close()
