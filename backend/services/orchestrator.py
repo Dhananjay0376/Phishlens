@@ -9,10 +9,28 @@ import logging
 from typing import Dict, Any, Optional
 from backend.services.cache import scan_cache
 from backend.fusion.scorer import fuse_scores
-from vision.analyze import analyze_url
 from nlp.analyze import analyze_email
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_analyze_url(url: str) -> Dict[str, Any]:
+    """Dynamically loads and invokes vision.analyze_url with graceful fallback."""
+    try:
+        from vision.analyze import analyze_url
+        return analyze_url(url)
+    except Exception as e:
+        logger.warning(f"Vision analysis unavailable or failed: {e}")
+        return {
+            "logo_detected": None,
+            "logo_confidence": 0.0,
+            "has_login_form": False,
+            "form_fields": [],
+            "similarity_score": 0.0,
+            "visual_phishing_score": 0.0,
+            "screenshot_path": ""
+        }
+
 
 
 async def run_url_analysis(url: str, use_cache: bool = True) -> Dict[str, Any]:
@@ -27,19 +45,7 @@ async def run_url_analysis(url: str, use_cache: bool = True) -> Dict[str, Any]:
             return cached
 
     # Run Vision analysis in threadpool to keep event loop responsive
-    try:
-        vision_result = await asyncio.to_thread(analyze_url, clean_url)
-    except Exception as e:
-        logger.error(f"Vision analysis failed for {clean_url}: {e}")
-        vision_result = {
-            "logo_detected": None,
-            "logo_confidence": 0.0,
-            "has_login_form": False,
-            "form_fields": [],
-            "similarity_score": 0.0,
-            "visual_phishing_score": 0.0,
-            "screenshot_path": ""
-        }
+    vision_result = await asyncio.to_thread(_safe_analyze_url, clean_url)
 
     # Extract lexical NLP signals from URL
     try:
@@ -119,10 +125,7 @@ async def run_combined_analysis(email_text: str, url: Optional[str] = None) -> D
 
     vision_result = {}
     if target_url:
-        try:
-            vision_result = await asyncio.to_thread(analyze_url, target_url)
-        except Exception as e:
-            logger.error(f"Vision scan failed during combined analysis: {e}")
+        vision_result = await asyncio.to_thread(_safe_analyze_url, target_url)
 
     fused = fuse_scores(vision_result, nlp_result)
 

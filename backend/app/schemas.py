@@ -10,12 +10,12 @@ from pydantic import BaseModel, Field, HttpUrl
 
 # Scan Request Schemas
 class URLScanRequest(BaseModel):
-    url: str = Field(..., description="Full URL to analyze", example="http://paypa1-verify.tk/login")
+    url: str = Field(..., description="Full URL to analyze", json_schema_extra={"example": "http://paypa1-verify.tk/login"})
 
 
 class EmailScanRequest(BaseModel):
     text: str = Field(..., description="Raw email text, RFC 2822 or message content")
-    url: Optional[str] = Field(None, description="Target URL if known", example="http://paypa1-verify.tk/login")
+    url: Optional[str] = Field(None, description="Target URL if known", json_schema_extra={"example": "http://paypa1-verify.tk/login"})
 
 
 class CombinedScanRequest(BaseModel):
