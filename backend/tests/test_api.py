@@ -2,9 +2,22 @@
 Integration tests for FastAPI REST API endpoints.
 """
 
+import asyncio
 import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
+from backend.db.database import engine, Base
+
+
+@pytest.fixture(autouse=True, scope="module")
+def setup_test_db():
+    """Ensure database tables exist before API tests run."""
+    async def init_db():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    asyncio.run(init_db())
+    yield
+
 
 client = TestClient(app)
 
