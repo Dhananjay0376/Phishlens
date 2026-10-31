@@ -38,7 +38,12 @@ def test_root_endpoint():
 
 def test_scan_email_api():
     payload = {
-        "text": "URGENT: Verify your PayPal account immediately at http://paypa1-update.tk/login",
+        "text": (
+            "From: security-alert@paypa1-fake.tk\n"
+            "Subject: URGENT: Verify your PayPal account immediately!\n\n"
+            "Your PayPal account will be suspended within 24 hours. "
+            "Action required: Confirm your identity immediately at http://paypa1-update.tk/login"
+        ),
         "url": "http://paypa1-update.tk/login"
     }
     response = client.post("/api/v1/scan/email", json=payload)
