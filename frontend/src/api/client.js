@@ -1,0 +1,75 @@
+/**
+ * PhishLens Frontend — API Client
+ * Wraps REST calls to FastAPI backend with error handling and typing.
+ */
+
+const API_BASE = '/api/v1';
+
+export async function checkHealth() {
+  const res = await fetch('/health');
+  if (!res.ok) throw new Error('Backend offline');
+  return res.json();
+}
+
+export async function scanURL(url) {
+  const res = await fetch(`${API_BASE}/scan/url`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'URL scan request failed');
+  }
+  return res.json();
+}
+
+export async function scanEmail(text, url = null) {
+  const res = await fetch(`${API_BASE}/scan/email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, url })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Email scan request failed');
+  }
+  return res.json();
+}
+
+export async function scanCombined(email_text, url = null) {
+  const res = await fetch(`${API_BASE}/scan/combined`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email_text, url })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Combined multimodal scan failed');
+  }
+  return res.json();
+}
+
+export async function fetchHistory(skip = 0, limit = 20, verdict = null) {
+  let url = `${API_BASE}/history/?skip=${skip}&limit=${limit}`;
+  if (verdict) url += `&verdict=${verdict}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Failed to load scan history');
+  return res.json();
+}
+
+export async function fetchStats() {
+  const res = await fetch(`${API_BASE}/history/stats/summary`);
+  if (!res.ok) throw new Error('Failed to load telemetry stats');
+  return res.json();
+}
+
+export async function submitFeedback(scan_id, is_correct, comment = '') {
+  const res = await fetch(`${API_BASE}/feedback/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scan_id, is_correct, comment })
+  });
+  if (!res.ok) throw new Error('Failed to submit analyst feedback');
+  return res.json();
+}
