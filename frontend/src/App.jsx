@@ -35,9 +35,19 @@ import {
   Copy,
   Check,
   MessageSquareQuote,
-  Upload
+  Upload,
+  LogIn,
+  LogOut,
+  Cloud
 } from 'lucide-react';
 import FeedbackModal from './components/FeedbackModal';
+import AuthModal from './components/AuthModal';
+import {
+  supabase,
+  saveScanLog,
+  fetchUserScanLogs,
+  fetchUserStats
+} from './lib/supabase';
 
 const BACKGROUND_SCENES = [
   {
@@ -82,6 +92,8 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [feedbackScan, setFeedbackScan] = useState(null);
   const [activeSceneIdx, setActiveSceneIdx] = useState(0);
+  const [user, setUser] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Form input states
   const [activeTab, setActiveTab] = useState('url'); // 'url' | 'email' | 'combined' | 'gmail'
@@ -117,23 +129,64 @@ export default function App() {
   const activeScene = BACKGROUND_SCENES[activeSceneIdx];
 
   useEffect(() => {
-    async function init() {
+    let channel = null;
+
+    async function initAuthAndHealth() {
+      const { data: { session } } = await supabase.auth.getSession();
+      const initialUser = session?.user ?? null;
+      setUser(initialUser);
+
       try {
         await checkHealth();
         setBackendOnline(true);
-        refreshData();
       } catch (err) {
         setBackendOnline(false);
       }
+      refreshData(initialUser);
     }
-    init();
+
+    initAuthAndHealth();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+      setUser(nextUser);
+      refreshData(nextUser);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      if (channel) supabase.removeChannel(channel);
+    };
   }, []);
 
-  const refreshData = async () => {
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`scan_logs_${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'scan_logs',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          refreshData(user);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
+  const refreshData = async (activeUser = user) => {
     try {
       const [s, h, b] = await Promise.all([
-        fetchStats(),
-        fetchHistory(0, 15),
+        activeUser ? fetchUserStats(activeUser.id) : fetchStats().catch(() => null),
+        activeUser ? fetchUserScanLogs(activeUser.id, 15) : fetchHistory(0, 15).catch(() => []),
         fetchBrands().catch(() => [])
       ]);
       setStats(s);
@@ -162,7 +215,7 @@ export default function App() {
           const sorted = [...gmailData.emails].sort((a, b) => b.final_score - a.final_score);
           setGmailResults(sorted);
           const top = sorted[0];
-          setCurrentScan({
+          const topScan = {
             id: top.scan_id,
             target: `[${top.sender}] ${top.subject}`,
             scan_type: 'gmail',
@@ -172,8 +225,23 @@ export default function App() {
             nlp_score: top.details?.nlp?.nlp_phishing_score ?? top.final_score,
             triggered_signals: top.triggered_signals,
             details: top.details
-          });
-          await refreshData();
+          };
+          if (user) {
+            for (const item of sorted) {
+              await saveScanLog(user, {
+                target: `[${item.sender}] ${item.subject}`,
+                scan_type: 'gmail',
+                verdict: item.verdict,
+                final_score: item.final_score,
+                vision_score: item.details?.vision?.visual_phishing_score ?? null,
+                nlp_score: item.details?.nlp?.nlp_phishing_score ?? item.final_score,
+                triggered_signals: item.triggered_signals,
+                details: item.details
+              });
+            }
+          }
+          setCurrentScan(topScan);
+          await refreshData(user);
         }
       } catch (err) {
         console.error('Live Gmail Watch poll failed:', err);
@@ -214,6 +282,21 @@ export default function App() {
             triggered_signals: top.triggered_signals,
             details: top.details
           };
+          if (user) {
+            for (const item of sorted) {
+              const saved = await saveScanLog(user, {
+                target: `[${item.sender}] ${item.subject}`,
+                scan_type: 'gmail',
+                verdict: item.verdict,
+                final_score: item.final_score,
+                vision_score: item.details?.vision?.visual_phishing_score ?? null,
+                nlp_score: item.details?.nlp?.nlp_phishing_score ?? item.final_score,
+                triggered_signals: item.triggered_signals,
+                details: item.details
+              });
+              if (item === top && saved) result = saved;
+            }
+          }
         } else {
           setGmailResults([]);
           alert('No emails found matching criteria.');
@@ -237,12 +320,32 @@ export default function App() {
             triggered_signals: top.triggered_signals,
             details: {}
           };
+          if (user) {
+            for (const item of batchData.results) {
+              if (item.verdict === 'ERROR') continue;
+              const saved = await saveScanLog(user, {
+                target: item.target,
+                scan_type: 'url',
+                verdict: item.verdict,
+                final_score: item.final_score,
+                vision_score: item.vision_score,
+                nlp_score: item.nlp_score,
+                triggered_signals: item.triggered_signals,
+                details: {}
+              });
+              if (item === top && saved) result = saved;
+            }
+          }
         } else {
           return;
         }
       }
+      if (user && payload.type !== 'gmail' && payload.type !== 'batch' && result) {
+        const saved = await saveScanLog(user, result);
+        if (saved) result = saved;
+      }
       setCurrentScan(result);
-      await refreshData();
+      await refreshData(user);
     } catch (err) {
       alert(`Scan failed: ${err.message}`);
     } finally {
@@ -301,6 +404,8 @@ export default function App() {
       } else if (urls.length > 0) {
         handleScan({ type: 'batch', urls, concurrency: Number(batchConcurrency) });
       }
+    } else if (activeTab === 'brands') {
+      handleRegisterBrand();
     }
   };
 
@@ -412,14 +517,37 @@ export default function App() {
           </div>
 
           {/* Right Telemetry & Status */}
-          <div className="flex items-center space-x-5 text-[11px]">
-            <span className="hidden sm:inline text-gray-300">{activeScene.coords}</span>
+          <div className="flex items-center space-x-3 text-[11px]">
+            <span className="hidden lg:inline text-gray-300">{activeScene.coords}</span>
             <div className="flex items-center space-x-2 px-2.5 py-1 rounded-full bg-black/40 border border-white/15">
               <span className={`w-2 h-2 rounded-full ${backendOnline ? 'bg-sonar-emerald animate-ping' : 'bg-rose-500'}`} />
               <span className={backendOnline ? 'text-sonar-emerald font-bold' : 'text-rose-400 font-bold'}>
                 {backendOnline ? 'ONLINE' : 'OFFLINE'}
               </span>
             </div>
+            {user ? (
+              <div className="flex items-center space-x-2 px-2.5 py-1 rounded-full bg-sonar-cyan/10 border border-sonar-cyan/30">
+                <Cloud className="w-3.5 h-3.5 text-sonar-cyan" />
+                <span className="hidden sm:inline text-sonar-cyan font-bold max-w-[140px] truncate" title={`Synced as ${user.email}`}>
+                  {user.email}
+                </span>
+                <button
+                  onClick={() => supabase.auth.signOut()}
+                  title="Sign out"
+                  className="text-gray-300 hover:text-rose-400 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setAuthModalOpen(true)}
+                className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-sonar-cyan/15 hover:bg-sonar-cyan/25 border border-sonar-cyan/40 text-sonar-cyan font-bold transition-colors cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>SYNC / SIGN IN</span>
+              </button>
+            )}
             <Volume2 className="w-4 h-4 text-gray-300 hover:text-white cursor-pointer" />
           </div>
 
@@ -1178,10 +1306,21 @@ export default function App() {
       {feedbackScan && (
         <FeedbackModal
           scan={feedbackScan}
+          user={user}
           onClose={() => setFeedbackScan(null)}
-          onSuccess={refreshData}
+          onSuccess={() => refreshData(user)}
         />
       )}
+
+      {/* Supabase Auth & Cloud Sync modal */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(signedInUser) => {
+          setUser(signedInUser);
+          refreshData(signedInUser);
+        }}
+      />
 
       {/* Minimalist Floating Footer */}
       <footer className="border-t border-white/10 py-6 text-center text-xs font-mono text-gray-400 bg-black/40 backdrop-blur-md">

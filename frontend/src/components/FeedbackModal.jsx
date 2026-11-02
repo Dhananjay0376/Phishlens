@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { X, ThumbsUp, ThumbsDown, Check, Loader2, Compass } from 'lucide-react';
 import { submitFeedback } from '../api/client';
+import { saveUserFeedback } from '../lib/supabase';
 
-export default function FeedbackModal({ scan, onClose, onSuccess }) {
+export default function FeedbackModal({ scan, user, onClose, onSuccess }) {
   const [isCorrect, setIsCorrect] = useState(true);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -14,7 +15,11 @@ export default function FeedbackModal({ scan, onClose, onSuccess }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await submitFeedback(scan.id, isCorrect, comment);
+      if (user) {
+        await saveUserFeedback(user.id, scan.id, isCorrect, comment);
+      } else {
+        await submitFeedback(scan.id, isCorrect, comment);
+      }
       setSubmitted(true);
       setTimeout(() => {
         onSuccess();
