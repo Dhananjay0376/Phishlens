@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           signalsList.innerHTML = '';
           if (triggered_signals && triggered_signals.length > 0) {
-            triggered_signals.slice(0, 3).forEach((sig) => {
+            triggered_signals.slice(0, 6).forEach((sig) => {
               const item = document.createElement('div');
               item.className = 'signal-item';
               item.textContent = `• ${sig}`;

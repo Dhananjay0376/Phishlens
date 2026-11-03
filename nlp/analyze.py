@@ -100,6 +100,7 @@ def analyze_email(text: str, url: str = "") -> dict:
             domain_mismatch = True
 
     # 6. Model prediction (DistilBERT or rule-based fallback)
+    text_prob = None
     if not clean_body.strip() and target_url:
         # URL-only scan: avoid diluting URL suspicion with empty email-body weights
         final_score = round(min(max(float(url_score), 0.0), 1.0), 4)
@@ -126,7 +127,9 @@ def analyze_email(text: str, url: str = "") -> dict:
         "sender_domain": sender_domain,
         "sender_domain_mismatch": domain_mismatch,
         "matched_urgency_keywords": matched_keywords,
-        "extracted_urls": extracted_urls
+        "extracted_urls": extracted_urls,
+        "url_features": url_features,
+        "text_classifier_prob": round(float(text_prob), 4) if text_prob is not None else None,
     }
 
 
