@@ -74,3 +74,19 @@ async def test_crud_scan_statistics_aggregation():
         assert stats["total_scans"] >= 3
 
 
+@pytest.mark.asyncio
+async def test_crud_feedback_association():
+    async with async_session_factory() as db:
+        scan = await create_scan_record(db, "url", "http://test-fb.com", 0.75, "PHISHING")
+        feedback = await create_user_feedback(
+            db=db,
+            scan_id=scan.id,
+            is_correct=True,
+            comment="Analyst verified phishing landing page"
+        )
+        assert feedback.id is not None
+        assert feedback.scan_id == scan.id
+        assert feedback.is_correct is True
+
+
+
