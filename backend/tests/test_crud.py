@@ -62,3 +62,15 @@ async def test_crud_pagination_and_verdict_filtering():
         assert len(only_safe) >= 2
         assert all(s.verdict == "SAFE" for s in only_safe)
 
+
+@pytest.mark.asyncio
+async def test_crud_scan_statistics_aggregation():
+    async with async_session_factory() as db:
+        stats = await get_scan_statistics(db)
+        assert "total_scans" in stats
+        assert "phishing_count" in stats
+        assert "suspicious_count" in stats
+        assert "safe_count" in stats
+        assert stats["total_scans"] >= 3
+
+
