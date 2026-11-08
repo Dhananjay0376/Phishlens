@@ -42,3 +42,23 @@ async def test_crud_scan_creation_and_retrieval():
         assert fetched is not None
         assert fetched.target == "http://fake-login.xyz"
         assert len(fetched.signals) == 2
+
+
+@pytest.mark.asyncio
+async def test_crud_pagination_and_verdict_filtering():
+    async with async_session_factory() as db:
+        await create_scan_record(db, "url", "https://safe1.com", 0.1, "SAFE")
+        await create_scan_record(db, "url", "https://safe2.com", 0.2, "SAFE")
+        await create_scan_record(db, "url", "http://phish1.tk", 0.9, "PHISHING")
+
+        all_scans = await list_scan_records(db, skip=0, limit=10)
+        assert len(all_scans) >= 3
+
+        only_phish = await list_scan_records(db, skip=0, limit=10, verdict="PHISHING")
+        assert len(only_phish) >= 1
+        assert all(s.verdict == "PHISHING" for s in only_phish)
+
+        only_safe = await list_scan_records(db, skip=0, limit=10, verdict="SAFE")
+        assert len(only_safe) >= 2
+        assert all(s.verdict == "SAFE" for s in only_safe)
+
