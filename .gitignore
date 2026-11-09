@@ -23,8 +23,15 @@ nlp/models/
 # Screenshots (temp)
 vision/screenshots/
 
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
 # Node
 node_modules/
+frontend/node_modules/
+frontend/dist/
 backend/dashboard/node_modules/
 backend/dashboard/dist/
 backend/dashboard/.env
