@@ -3,10 +3,11 @@
  * Wraps REST calls to FastAPI backend with error handling and typing.
  */
 
-const API_BASE = '/api/v1';
+const BACKEND_URL = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '';
+const API_BASE = `${BACKEND_URL}/api/v1`;
 
 export async function checkHealth() {
-  const res = await fetch('/health');
+  const res = await fetch(`${BACKEND_URL}/health`);
   if (!res.ok) throw new Error('Backend offline');
   return res.json();
 }
