@@ -59,3 +59,38 @@ class FeedbackResponse(BaseModel):
     is_correct: bool
     comment: Optional[str] = None
     created_at: datetime
+
+
+# Gmail Integration Schemas
+class GmailTestRequest(BaseModel):
+    email: str = Field(..., description="Gmail address")
+    app_password: str = Field(..., description="16-character Google App Password")
+
+
+class GmailScanRequest(BaseModel):
+    email: str = Field(..., description="Gmail address")
+    app_password: str = Field(..., description="16-character Google App Password")
+    max_emails: int = Field(5, ge=1, le=25, description="Number of recent emails to scan")
+    unread_only: bool = Field(False, description="Scan only unread messages if True")
+    scan_links: bool = Field(True, description="Execute vision/lexical scans on extracted links")
+
+
+class GmailEmailResult(BaseModel):
+    id: str
+    subject: str
+    sender: str
+    date: Optional[str] = None
+    verdict: str
+    final_score: float
+    triggered_signals: List[str] = Field(default_factory=list)
+    extracted_urls: List[str] = Field(default_factory=list)
+    scan_id: Optional[int] = None
+    details: Dict[str, Any] = Field(default_factory=dict)
+
+
+class GmailScanResponse(BaseModel):
+    scanned_count: int
+    phishing_count: int
+    suspicious_count: int
+    safe_count: int
+    emails: List[GmailEmailResult]

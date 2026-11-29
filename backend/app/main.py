@@ -8,7 +8,7 @@ from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
 from backend.db.database import engine, Base
-from backend.app.routers import scan, history, feedback
+from backend.app.routers import scan, history, feedback, gmail
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.add_middleware(
 app.include_router(scan.router, prefix=settings.API_V1_STR)
 app.include_router(history.router, prefix=settings.API_V1_STR)
 app.include_router(feedback.router, prefix=settings.API_V1_STR)
+app.include_router(gmail.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["Health"], status_code=status.HTTP_200_OK)

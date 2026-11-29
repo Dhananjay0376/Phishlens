@@ -12,6 +12,7 @@ import {
   scanURL,
   scanEmail,
   scanCombined,
+  scanGmailInbox,
   fetchHistory,
   fetchStats
 } from './api/client';
@@ -48,18 +49,42 @@ export default function App() {
     }
   };
 
-  const handleScan = async ({ type, url, text, email_text }) => {
+  const handleScan = async ({ type, url, text, email_text, gmail }) => {
     setLoading(true);
     try {
       let result;
       if (type === 'url') {
         result = await scanURL(url);
+        setCurrentScan(result);
       } else if (type === 'email') {
         result = await scanEmail(text);
+        setCurrentScan(result);
       } else if (type === 'combined') {
         result = await scanCombined(email_text, url);
+        setCurrentScan(result);
+      } else if (type === 'gmail') {
+        const gmailData = await scanGmailInbox(gmail);
+        if (gmailData.emails && gmailData.emails.length > 0) {
+          // Sort by threat score descending to display the highest risk email first
+          const sorted = [...gmailData.emails].sort((a, b) => b.final_score - a.final_score);
+          const top = sorted[0];
+          result = {
+            id: top.scan_id,
+            target: `[${top.sender}] ${top.subject}`,
+            scan_type: 'gmail',
+            verdict: top.verdict,
+            final_score: top.final_score,
+            vision_score: top.details?.vision?.visual_phishing_score ?? null,
+            nlp_score: top.details?.nlp?.nlp_phishing_score ?? top.final_score,
+            triggered_signals: top.triggered_signals,
+            details: top.details
+          };
+          setCurrentScan(result);
+          alert(`Gmail Scan Complete: Scanned ${gmailData.scanned_count} emails. Found ${gmailData.phishing_count} Phishing, ${gmailData.suspicious_count} Suspicious, ${gmailData.safe_count} Safe.`);
+        } else {
+          alert('No emails found matching criteria in your Gmail INBOX.');
+        }
       }
-      setCurrentScan(result);
       await refreshData();
     } catch (err) {
       alert(`Scan failed: ${err.message}`);

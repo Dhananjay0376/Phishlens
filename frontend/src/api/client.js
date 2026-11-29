@@ -73,3 +73,30 @@ export async function submitFeedback(scan_id, is_correct, comment = '') {
   if (!res.ok) throw new Error('Failed to submit analyst feedback');
   return res.json();
 }
+
+export async function testGmailConnection({ email, app_password }) {
+  const res = await fetch(`${API_BASE}/gmail/test-connection`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, app_password })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Gmail connection test failed');
+  }
+  return res.json();
+}
+
+export async function scanGmailInbox({ email, app_password, max_emails = 5, unread_only = false, scan_links = true }) {
+  const res = await fetch(`${API_BASE}/gmail/scan-inbox`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, app_password, max_emails, unread_only, scan_links })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to scan Gmail inbox');
+  }
+  return res.json();
+}
+
