@@ -1,13 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from './components/Navbar';
-import ObservatoryHeroCanvas from './components/ObservatoryHeroCanvas';
-import StatsSummaryCards from './components/StatsSummaryCards';
-import ScanInput from './components/ScanInput';
-import VerdictGauge from './components/VerdictGauge';
-import ThreatSignalsList from './components/ThreatSignalsList';
-import DiagnosticsDrawer from './components/DiagnosticsDrawer';
-import ScanHistoryTable from './components/ScanHistoryTable';
-import FeedbackModal from './components/FeedbackModal';
 import {
   checkHealth,
   scanURL,
@@ -17,7 +8,65 @@ import {
   fetchHistory,
   fetchStats
 } from './api/client';
-import { Waves, Compass, Radio, Sparkles, Anchor, Volume2 } from 'lucide-react';
+import {
+  Globe,
+  Mail,
+  Layers,
+  Inbox,
+  ArrowRight,
+  Loader2,
+  Compass,
+  Radio,
+  Flame,
+  AlertTriangle,
+  ShieldCheck,
+  ExternalLink,
+  Volume2,
+  Terminal,
+  Anchor,
+  Sparkles,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Check,
+  MessageSquareQuote
+} from 'lucide-react';
+import FeedbackModal from './components/FeedbackModal';
+
+const BACKGROUND_SCENES = [
+  {
+    id: 'ocean',
+    name: 'Atlas Ocean Log',
+    image: '/art/highres-ocean-abyss.jpg',
+    coords: '25.2048° N, 55.2708° E',
+    log: '01 / OCEAN RECON',
+    quote: 'Beneath the surface, a larger kind of counterfeit.'
+  },
+  {
+    id: 'tide',
+    name: 'Beyond the Tide',
+    image: '/art/highres-beyond-the-tide.jpg',
+    coords: '37.3346° N, 126.5818° E',
+    log: '02 / ARCHIPELAGO',
+    quote: 'A place remembered by water. A story still above it.'
+  },
+  {
+    id: 'solitude',
+    name: 'Beauty in Solitude',
+    image: '/art/highres-solitude-reflection.jpg',
+    coords: '14.0583° N, 108.2772° E',
+    log: '03 / MIRROR SURFACE',
+    quote: 'Some of the deepest conversations happen in the quiet.'
+  },
+  {
+    id: 'sanctuary',
+    name: 'Floating Citadel',
+    image: '/art/highres-floating-island.jpg',
+    coords: '08.7832° S, 34.5085° E',
+    log: '04 / VINDSJÄL KEEP',
+    quote: 'Elevation grants early detection of deceptive weather.'
+  }
+];
 
 export default function App() {
   const [backendOnline, setBackendOnline] = useState(false);
@@ -26,8 +75,23 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [history, setHistory] = useState([]);
   const [feedbackScan, setFeedbackScan] = useState(null);
+  const [activeSceneIdx, setActiveSceneIdx] = useState(0);
 
-  // Initial load: check health, fetch stats & history
+  // Form input states
+  const [activeTab, setActiveTab] = useState('url'); // 'url' | 'email' | 'combined' | 'gmail'
+  const [url, setUrl] = useState('');
+  const [emailText, setEmailText] = useState('');
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
+
+  // Gmail states
+  const [gmailAddress, setGmailAddress] = useState('dhananjay0376@gmail.com');
+  const [appPassword, setAppPassword] = useState('');
+  const [maxEmails, setMaxEmails] = useState(5);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+
+  const activeScene = BACKGROUND_SCENES[activeSceneIdx];
+
   useEffect(() => {
     async function init() {
       try {
@@ -51,21 +115,18 @@ export default function App() {
     }
   };
 
-  const handleScan = async ({ type, url, text, email_text, gmail }) => {
+  const handleScan = async (payload) => {
     setLoading(true);
     try {
       let result;
-      if (type === 'url') {
-        result = await scanURL(url);
-        setCurrentScan(result);
-      } else if (type === 'email') {
-        result = await scanEmail(text);
-        setCurrentScan(result);
-      } else if (type === 'combined') {
-        result = await scanCombined(email_text, url);
-        setCurrentScan(result);
-      } else if (type === 'gmail') {
-        const gmailData = await scanGmailInbox(gmail);
+      if (payload.type === 'url') {
+        result = await scanURL(payload.url);
+      } else if (payload.type === 'email') {
+        result = await scanEmail(payload.text);
+      } else if (payload.type === 'combined') {
+        result = await scanCombined(payload.email_text, payload.url);
+      } else if (payload.type === 'gmail') {
+        const gmailData = await scanGmailInbox(payload.gmail);
         if (gmailData.emails && gmailData.emails.length > 0) {
           const sorted = [...gmailData.emails].sort((a, b) => b.final_score - a.final_score);
           const top = sorted[0];
@@ -80,12 +141,13 @@ export default function App() {
             triggered_signals: top.triggered_signals,
             details: top.details
           };
-          setCurrentScan(result);
-          alert(`Gmail Scan Complete: Scanned ${gmailData.scanned_count} emails. Found ${gmailData.phishing_count} Phishing, ${gmailData.suspicious_count} Suspicious, ${gmailData.safe_count} Safe.`);
+          alert(`Gmail Scan Complete: Scanned ${gmailData.scanned_count} emails. Top risk shown.`);
         } else {
-          alert('No emails found matching criteria in your Gmail INBOX.');
+          alert('No emails found matching criteria.');
+          return;
         }
       }
+      setCurrentScan(result);
       await refreshData();
     } catch (err) {
       alert(`Scan failed: ${err.message}`);
@@ -94,72 +156,533 @@ export default function App() {
     }
   };
 
-  const handleTriggerDemoScan = (scenario) => {
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (activeTab === 'url' && url.trim()) {
+      handleScan({ type: 'url', url: url.trim() });
+    } else if (activeTab === 'email' && emailText.trim()) {
+      handleScan({ type: 'email', text: emailText.trim() });
+    } else if (activeTab === 'combined') {
+      handleScan({ type: 'combined', email_text: emailText.trim(), url: url.trim() || null });
+    } else if (activeTab === 'gmail') {
+      handleScan({
+        type: 'gmail',
+        gmail: {
+          email: gmailAddress.trim(),
+          app_password: appPassword.trim(),
+          max_emails: Number(maxEmails),
+          unread_only: unreadOnly
+        }
+      });
+    }
+  };
+
+  const loadDemo = (scenario) => {
     if (scenario === 'phish_url') {
+      setActiveTab('url');
+      setUrl('http://paypa1-update.tk/login/auth.php');
       handleScan({ type: 'url', url: 'http://paypa1-update.tk/login/auth.php' });
     } else if (scenario === 'phish_email') {
-      handleScan({
-        type: 'email',
-        text: "From: security-alerts@paypa1-update.com\nSubject: URGENT: Verify your PayPal account immediately!\n\nDear Customer, unusual activity was detected. Your account will be suspended within 24 hours. Click here: http://paypa1-verify.tk/login"
-      });
+      setActiveTab('email');
+      const text = "From: security-alerts@paypa1-update.com\nSubject: URGENT: Verify your PayPal account immediately!\n\nDear Customer, unusual activity was detected. Your account will be suspended within 24 hours. Click here: http://paypa1-verify.tk/login";
+      setEmailText(text);
+      handleScan({ type: 'email', text });
     } else if (scenario === 'safe_url') {
+      setActiveTab('url');
+      setUrl('https://github.com/Dhananjay0376/Phishlens');
       handleScan({ type: 'url', url: 'https://github.com/Dhananjay0376/Phishlens' });
     }
   };
 
+  const copyDiagnostics = () => {
+    if (!currentScan?.details) return;
+    navigator.clipboard.writeText(JSON.stringify(currentScan.details, null, 2));
+    setCopiedDiag(true);
+    setTimeout(() => setCopiedDiag(false), 2000);
+  };
+
+  // Calculated depth metrics for the depth ruler indicator
+  const riskPercent = Math.round((currentScan?.final_score || 0) * 100);
+  const depthMeters = Math.round(12 + (riskPercent / 100) * 9988);
+
   return (
-    <div className="min-h-screen bg-[#04070F] text-gray-100 flex flex-col font-sans abyss-grid relative selection:bg-sonar-cyan/30 selection:text-white">
+    <div className="relative min-h-screen text-gray-100 font-sans selection:bg-teal-400 selection:text-black overflow-x-hidden">
       
-      {/* Ambient glowing radial orbs in background */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-sonar-cyan/5 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 right-10 w-[450px] h-[450px] bg-sonar-emerald/5 rounded-full blur-[160px] pointer-events-none" />
+      {/* =========================================================================
+          THE MASTER ARTWORK BACKGROUND CANVAS
+          The entire website is literally rendered directly over and inside this image
+          ========================================================================= */}
+      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <img
+          key={activeScene.id}
+          src={activeScene.image}
+          alt={activeScene.name}
+          className="w-full h-full object-cover object-center filter brightness-[0.82] contrast-[1.1] saturate-[1.12] transition-all duration-1000 transform scale-100"
+        />
+        {/* Soft atmospheric gradient washes that maintain high readability while keeping the entire image visible */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#04070F]/50 via-transparent to-[#04070F]/85" />
+        <div className="absolute inset-0 bg-radial-gradient from-transparent via-[#04070F]/20 to-[#04070F]/60" />
+        <div className="absolute inset-0 scanline-overlay opacity-20" />
+      </div>
 
-      <Navbar backendOnline={backendOnline} />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
-        
-        {/* Interactive Atmospheric Hero Artwork Canvas */}
-        <ObservatoryHeroCanvas onTriggerDemoScan={handleTriggerDemoScan} />
-
-        {/* KPI Telemetry Cards */}
-        <StatsSummaryCards stats={stats} />
-
-        {/* Main Grid: Scan Console + Verdict Gauge */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2">
-            <ScanInput onScan={handleScan} loading={loading} />
+      {/* =========================================================================
+          MINIMALIST FLOATING TOP NAVIGATION (Identical to "Atlas Ocean Log")
+          ========================================================================= */}
+      <header className="sticky top-0 z-50 backdrop-blur-md bg-[#04070F]/35 border-b border-white/10 transition-all">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between text-xs font-mono">
+          
+          {/* Brand */}
+          <div className="flex items-center space-x-3">
+            <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+            <span className="font-display font-bold text-base tracking-[0.25em] text-white">
+              PHISHLENS
+            </span>
+            <span className="text-[10px] text-gray-300 tracking-widest hidden sm:inline">
+              // {activeScene.log}
+            </span>
           </div>
 
-          <div className="lg:col-span-1">
-            <VerdictGauge
-              verdict={currentScan?.verdict}
-              score={currentScan?.final_score}
-              visionScore={currentScan?.vision_score}
-              nlpScore={currentScan?.nlp_score}
-            />
+          {/* Navigation Links / Canvas Scene Switchers */}
+          <div className="hidden md:flex items-center space-x-6 text-[11px] text-gray-200 tracking-wider">
+            {BACKGROUND_SCENES.map((scene, idx) => (
+              <button
+                key={scene.id}
+                onClick={() => setActiveSceneIdx(idx)}
+                className={`uppercase transition-colors ${
+                  activeSceneIdx === idx
+                    ? 'text-sonar-cyan font-bold border-b border-sonar-cyan pb-0.5'
+                    : 'text-gray-300 hover:text-white'
+                }`}
+              >
+                0{idx + 1} {scene.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Right Telemetry & Status */}
+          <div className="flex items-center space-x-5 text-[11px]">
+            <span className="hidden sm:inline text-gray-300">{activeScene.coords}</span>
+            <div className="flex items-center space-x-2 px-2.5 py-1 rounded-full bg-black/40 border border-white/15">
+              <span className={`w-2 h-2 rounded-full ${backendOnline ? 'bg-sonar-emerald animate-ping' : 'bg-rose-500'}`} />
+              <span className={backendOnline ? 'text-sonar-emerald font-bold' : 'text-rose-400 font-bold'}>
+                {backendOnline ? 'ONLINE' : 'OFFLINE'}
+              </span>
+            </div>
+            <Volume2 className="w-4 h-4 text-gray-300 hover:text-white cursor-pointer" />
+          </div>
+
+        </div>
+      </header>
+
+      {/* =========================================================================
+          RIGHT-SIDE VERTICAL DEPTH RULER (Directly inspired by "small stories vast oceans")
+          Scales dynamically with the threat score of the scanned URL/email
+          ========================================================================= */}
+      <aside className="hidden xl:flex fixed right-8 top-1/2 -translate-y-1/2 flex-col items-end z-40 font-mono text-[9px] tracking-widest space-y-9 pointer-events-none select-none">
+        <div className="text-[10px] text-sonar-cyan font-bold uppercase pb-1 border-b border-sonar-cyan/40">
+          EXPLORE THE DEPTHS
+        </div>
+
+        {[
+          { depth: '0 m', label: 'SURFACE HAVEN', val: 0 },
+          { depth: '200 m', label: 'TWILIGHT REEF', val: 20 },
+          { depth: '1,000 m', label: 'BATHYAL EDDY', val: 40 },
+          { depth: '4,000 m', label: 'ABYSSAL BASIN', val: 70 },
+          { depth: '10,000 m', label: 'HADAL TRENCH', val: 100 },
+        ].map((marker, i) => {
+          const isCurrentDepth = riskPercent >= marker.val && riskPercent < (marker.val + 30);
+          return (
+            <div key={i} className="flex items-center space-x-2.5 text-right transition-all">
+              <span className={`font-bold transition-colors ${isCurrentDepth ? 'text-sonar-cyan scale-125' : 'text-gray-300'}`}>
+                {marker.depth}
+              </span>
+              <span className={`h-[1px] transition-all ${isCurrentDepth ? 'w-6 bg-sonar-cyan shadow-[0_0_8px_#00F2FE]' : 'w-3 bg-white/40'}`} />
+              <span className={`text-[8px] uppercase tracking-wider ${isCurrentDepth ? 'text-white font-bold' : 'text-gray-400'}`}>
+                {marker.label}
+              </span>
+            </div>
+          );
+        })}
+
+        {/* Dynamic Live Depth Pin */}
+        <div className="mt-4 p-2 rounded-lg bg-black/60 border border-sonar-cyan/40 text-right backdrop-blur">
+          <div className="text-[8px] text-gray-400">ACOUSTIC DEPTH</div>
+          <div className="text-xs font-bold text-sonar-cyan">-{depthMeters} METERS</div>
+        </div>
+      </aside>
+
+      {/* =========================================================================
+          MAIN EDITORIAL CONTENT & INTERACTIVE RADAR (Embedded directly on the canvas)
+          ========================================================================= */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-14 pb-20 relative z-20">
+        
+        {/* Editorial Title inscribed directly onto the sky/surface */}
+        <div className="mb-10 max-w-2xl">
+          <div className="text-[10px] font-mono tracking-[0.25em] text-sonar-cyan uppercase mb-2 flex items-center space-x-2">
+            <span>{activeScene.log}</span>
+            <span>•</span>
+            <span>MULTI-MODAL THREAT OBSERVATORY</span>
+          </div>
+
+          <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.02] drop-shadow-2xl mb-4">
+            Small Stories <br />
+            <span className="italic font-light text-transparent bg-clip-text bg-gradient-to-r from-white via-teal-100 to-sonar-cyan">
+              Vast Oceans
+            </span>
+          </h1>
+
+          <p className="font-sans text-sm sm:text-base text-gray-200 font-light leading-relaxed max-w-lg drop-shadow mb-6">
+            A single deceptive link. An entire synthesized counterfeit. Different scales, the same curiosity.
+          </p>
+
+          <p className="font-mono text-xs text-sonar-emerald italic drop-shadow mb-6">
+            "{activeScene.quote}"
+          </p>
+
+          {/* Quick preset trigger buttons directly over the water */}
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <span className="text-gray-400 uppercase tracking-widest mr-2 text-[10px]">
+              OBSERVATORY PRESETS:
+            </span>
+            <button
+              onClick={() => loadDemo('phish_url')}
+              className="px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 border border-rose-500/50 text-rose-300 backdrop-blur transition-all cursor-pointer hover:border-rose-400 shadow-lg"
+            >
+              [PROBE: PAYPAL PHISH]
+            </button>
+            <button
+              onClick={() => loadDemo('phish_email')}
+              className="px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 border border-amber-500/50 text-amber-300 backdrop-blur transition-all cursor-pointer hover:border-amber-400 shadow-lg"
+            >
+              [PROBE: URGENT WIRE]
+            </button>
+            <button
+              onClick={() => loadDemo('safe_url')}
+              className="px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 border border-emerald-500/50 text-emerald-300 backdrop-blur transition-all cursor-pointer hover:border-emerald-400 shadow-lg"
+            >
+              [PROBE: SAFE GITHUB]
+            </button>
           </div>
         </div>
 
-        {/* Explainability Threat Signals & Diagnostics */}
-        {currentScan && (
-          <div className="mt-6">
-            <ThreatSignalsList
-              signals={currentScan.triggered_signals}
-              verdict={currentScan.verdict}
-            />
-            <DiagnosticsDrawer details={currentScan.details} />
+        {/* =========================================================================
+            TRANSLUCENT WATERLINE RADAR CONSOLE
+            Directly nestled at the horizontal split between sky and water
+            ========================================================================= */}
+        <section className="mb-12 p-6 sm:p-8 rounded-3xl bg-black/35 backdrop-blur-xl border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all">
+          
+          {/* Hydrophone selector tabs */}
+          <div className="flex flex-wrap gap-2 mb-6 font-mono text-xs">
+            {[
+              { id: 'url', label: 'URL Hydrophone', icon: Globe },
+              { id: 'email', label: 'Email Acoustic Payload', icon: Mail },
+              { id: 'combined', label: 'Dual-Vector Tether', icon: Layers },
+              { id: 'gmail', label: 'Live Gmail Sonar Feed', icon: Inbox },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-white/20 border border-white/40 text-white font-bold shadow-[0_0_20px_rgba(255,255,255,0.2)]'
+                      : 'bg-black/30 border border-white/10 text-gray-300 hover:text-white hover:border-white/25'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
+
+          {/* Translucent Input Form */}
+          <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
+            {(activeTab === 'url' || activeTab === 'combined') && (
+              <div>
+                <label className="block text-[11px] text-gray-300 tracking-wider uppercase mb-1.5">
+                  TARGET RECONNAISSANCE URL
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/login or http://suspicious-target.xyz/auth"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  className="w-full bg-black/40 border border-white/25 rounded-2xl px-5 py-3.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-sonar-cyan focus:ring-1 focus:ring-sonar-cyan transition-all backdrop-blur-sm"
+                />
+              </div>
+            )}
+
+            {(activeTab === 'email' || activeTab === 'combined') && (
+              <div>
+                <label className="block text-[11px] text-gray-300 tracking-wider uppercase mb-1.5">
+                  EMAIL PAYLOAD / RAW HEADERS
+                </label>
+                <textarea
+                  rows={activeTab === 'combined' ? 4 : 5}
+                  placeholder="Paste email subject, sender headers, or message body here..."
+                  value={emailText}
+                  onChange={(e) => setEmailText(e.target.value)}
+                  className="w-full bg-black/40 border border-white/25 rounded-2xl px-5 py-3.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-sonar-cyan focus:ring-1 focus:ring-sonar-cyan transition-all backdrop-blur-sm leading-relaxed"
+                />
+              </div>
+            )}
+
+            {activeTab === 'gmail' && (
+              <div className="p-4 rounded-2xl bg-black/40 border border-white/20 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">GMAIL ADDRESS</label>
+                    <input
+                      type="email"
+                      value={gmailAddress}
+                      onChange={(e) => setGmailAddress(e.target.value)}
+                      className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">16-CHAR APP PASSWORD</label>
+                    <input
+                      type="password"
+                      value={appPassword}
+                      onChange={(e) => setAppPassword(e.target.value)}
+                      className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
+                      placeholder="xxxx xxxx xxxx xxxx"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Transmit Button */}
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-white hover:bg-gray-100 text-black font-mono font-bold text-xs uppercase tracking-widest shadow-[0_0_30px_rgba(255,255,255,0.4)] transition-all flex items-center justify-center space-x-3 cursor-pointer disabled:opacity-50"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-black" />
+                    <span>ACOUSTIC SWEEP IN PROGRESS...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>BEGIN RECONNAISSANCE SCAN</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+
+        </section>
+
+        {/* =========================================================================
+            VERDICT TELEMETRY & MULTI-MODAL RESULTS (Embedded in the Abyssal Ocean Zone)
+            ========================================================================= */}
+        {currentScan && (
+          <section className="mb-14 p-6 sm:p-8 rounded-3xl bg-black/40 backdrop-blur-xl border border-white/20 shadow-2xl transition-all">
+            
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-8 pb-6 border-b border-white/10">
+              
+              {/* Verdict Header */}
+              <div className="flex items-center space-x-5">
+                <div className={`p-4 rounded-2xl border ${
+                  currentScan.verdict === 'PHISHING'
+                    ? 'bg-rose-500/20 border-rose-500/40 text-rose-400 shadow-[0_0_30px_rgba(255,42,95,0.4)]'
+                    : currentScan.verdict === 'SUSPICIOUS'
+                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.4)]'
+                    : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400 shadow-[0_0_30px_rgba(0,245,160,0.4)]'
+                }`}>
+                  {currentScan.verdict === 'PHISHING' ? (
+                    <Flame className="w-8 h-8 animate-bounce" />
+                  ) : currentScan.verdict === 'SUSPICIOUS' ? (
+                    <AlertTriangle className="w-8 h-8" />
+                  ) : (
+                    <ShieldCheck className="w-8 h-8" />
+                  )}
+                </div>
+
+                <div>
+                  <div className="font-mono text-[10px] text-gray-400 tracking-widest uppercase">
+                    CLASSIFICATION VERDICT
+                  </div>
+                  <div className="font-display text-2xl sm:text-3xl font-black tracking-wider text-white">
+                    {currentScan.verdict}
+                  </div>
+                  <div className="font-mono text-xs text-gray-300 mt-0.5 truncate max-w-md">
+                    Target: {currentScan.target}
+                  </div>
+                </div>
+              </div>
+
+              {/* Threat Score & Depth Pill */}
+              <div className="flex items-center space-x-6 font-mono">
+                <div className="text-right">
+                  <div className="text-[10px] text-gray-400 uppercase tracking-widest">
+                    DEVIATION RISK SCORE
+                  </div>
+                  <div className="text-3xl font-black text-white font-mono">
+                    {riskPercent}%
+                  </div>
+                  <div className="text-[10px] text-sonar-cyan">
+                    DEPTH: -{depthMeters} METERS
+                  </div>
+                </div>
+
+                {/* Hydrophone Sensor Splits */}
+                <div className="flex space-x-2">
+                  <div className="p-3 rounded-xl bg-black/50 border border-white/10 text-center text-[10px]">
+                    <div className="text-gray-400">VISION SENSOR</div>
+                    <div className="font-bold text-white text-sm mt-0.5">
+                      {currentScan.vision_score !== null ? `${Math.round(currentScan.vision_score * 100)}%` : 'OFFLINE'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/50 border border-white/10 text-center text-[10px]">
+                    <div className="text-gray-400">NLP SENSOR</div>
+                    <div className="font-bold text-white text-sm mt-0.5">
+                      {currentScan.nlp_score !== null ? `${Math.round(currentScan.nlp_score * 100)}%` : 'OFFLINE'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Triggered Threat Signals */}
+            <div className="mt-6">
+              <div className="font-mono text-xs font-bold text-gray-300 uppercase tracking-wider mb-3 flex items-center space-x-2">
+                <Radio className="w-3.5 h-3.5 text-sonar-cyan animate-pulse" />
+                <span>EXPLAINABLE SIGNALS & HEURISTICS ({currentScan.triggered_signals?.length || 0})</span>
+              </div>
+
+              {!currentScan.triggered_signals || currentScan.triggered_signals.length === 0 ? (
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-xs">
+                  Zero critical deceptive signals identified. Target adheres to canonical authority structures.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {currentScan.triggered_signals.map((sig, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-black/50 border border-white/10 flex items-start space-x-3 text-xs font-mono text-gray-200"
+                    >
+                      <span className="text-rose-400 font-bold">#0{idx + 1}</span>
+                      <span>{sig}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Raw JSON diagnostics drawer */}
+            {currentScan.details && (
+              <div className="mt-6 pt-4 border-t border-white/10">
+                <button
+                  onClick={() => setShowDiagnostics(!showDiagnostics)}
+                  className="flex items-center space-x-2 text-xs font-mono text-gray-400 hover:text-white"
+                >
+                  <Terminal className="w-3.5 h-3.5 text-sonar-cyan" />
+                  <span>VIEW RAW TELEMETRY JSON</span>
+                  {showDiagnostics ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                </button>
+
+                {showDiagnostics && (
+                  <div className="mt-3 p-4 rounded-xl bg-black/70 border border-white/15 relative">
+                    <button
+                      onClick={copyDiagnostics}
+                      className="absolute top-3 right-3 text-[10px] font-mono px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-gray-300"
+                    >
+                      {copiedDiag ? 'COPIED' : 'COPY'}
+                    </button>
+                    <pre className="text-[11px] font-mono text-sonar-cyan/90 overflow-x-auto max-h-60 leading-relaxed">
+                      {JSON.stringify(currentScan.details, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
+
+          </section>
         )}
 
-        {/* Hydrographic Scan Logbook History */}
-        <ScanHistoryTable
-          history={history}
-          onSelectScan={(scan) => setCurrentScan(scan)}
-          onOpenFeedback={(scan) => setFeedbackScan(scan)}
-        />
+        {/* =========================================================================
+            HISTORICAL RECONNAISSANCE LOGBOOK (Glassmorphic underwater table)
+            ========================================================================= */}
+        <section className="rounded-3xl bg-black/35 backdrop-blur-xl border border-white/20 overflow-hidden shadow-2xl">
+          <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between font-mono text-xs">
+            <div className="flex items-center space-x-2 text-white font-bold tracking-wider uppercase">
+              <Compass className="w-4 h-4 text-sonar-cyan" />
+              <span>HYDROGRAPHIC LOGBOOK & PREVIOUS PINGS</span>
+            </div>
+            <span className="text-gray-400 text-[10px]">SQLITE TELEMETRY ARCHIVE</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-black/40 text-gray-400 uppercase text-[9px] tracking-widest border-b border-white/10">
+                <tr>
+                  <th className="px-6 py-3">ENTRY</th>
+                  <th className="px-6 py-3">TARGET</th>
+                  <th className="px-6 py-3">SENSOR</th>
+                  <th className="px-6 py-3">VERDICT</th>
+                  <th className="px-6 py-3">RISK</th>
+                  <th className="px-6 py-3 text-right">ACTION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {history.map((row) => (
+                  <tr key={row.id} className="hover:bg-white/5 transition-colors">
+                    <td className="px-6 py-3.5 text-sonar-cyan font-bold">
+                      #{String(row.id).padStart(3, '0')}
+                    </td>
+                    <td className="px-6 py-3.5 max-w-xs truncate text-gray-200" title={row.target}>
+                      {row.target}
+                    </td>
+                    <td className="px-6 py-3.5 text-gray-400 uppercase text-[10px]">
+                      {row.scan_type}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        row.verdict === 'PHISHING'
+                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                          : row.verdict === 'SUSPICIOUS'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      }`}>
+                        {row.verdict}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3.5 text-white font-bold">
+                      {Math.round((row.final_score || 0) * 100)}%
+                    </td>
+                    <td className="px-6 py-3.5 text-right space-x-2">
+                      <button
+                        onClick={() => setCurrentScan(row)}
+                        className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] text-gray-200 transition-colors cursor-pointer"
+                      >
+                        INSPECT
+                      </button>
+                      <button
+                        onClick={() => setFeedbackScan(row)}
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] text-gray-400 hover:text-sonar-emerald transition-colors cursor-pointer"
+                      >
+                        <MessageSquareQuote className="w-3 h-3 inline" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
       </main>
 
-      {/* Ground-Truth Verification Feedback Modal */}
+      {/* Ground truth modal */}
       {feedbackScan && (
         <FeedbackModal
           scan={feedbackScan}
@@ -168,19 +691,12 @@ export default function App() {
         />
       )}
 
-      {/* Atmospheric Footer */}
-      <footer className="border-t border-abyss-border/80 py-8 mt-12 bg-abyss-950/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs font-mono text-gray-500 gap-4">
-          <div className="flex items-center space-x-2">
-            <Anchor className="w-4 h-4 text-sonar-cyan" />
-            <span className="text-gray-300 font-bold tracking-wider">PHISHLENS OBSERVATORY</span>
-            <span>// DEEP-WATER COUNTERMEASURES</span>
-          </div>
-          <div className="text-[11px] text-gray-500 tracking-wider">
-            SMART INDIA HACKATHON (SIH) • MULTI-MODAL RECONNAISSANCE PLATFORM
-          </div>
-        </div>
+      {/* Minimalist Floating Footer */}
+      <footer className="border-t border-white/10 py-6 text-center text-xs font-mono text-gray-400 bg-black/40 backdrop-blur-md">
+        <p>PHISHLENS // MULTI-MODAL COMPUTER VISION & NLP DEEP THREAT OBSERVATORY</p>
+        <p className="text-[10px] text-gray-500 mt-1">SMART INDIA HACKATHON (SIH) • ACADEMIC MINI PROJECT</p>
       </footer>
+
     </div>
   );
 }
