@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Check, Terminal } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Check, Terminal, Radio } from 'lucide-react';
 
 export default function DiagnosticsDrawer({ details }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -14,32 +14,34 @@ export default function DiagnosticsDrawer({ details }) {
   };
 
   return (
-    <div className="bg-[#111827] border border-gray-800 rounded-2xl overflow-hidden mt-6">
+    <div className="hud-panel hud-corner rounded-2xl overflow-hidden mt-6">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-6 py-4 flex items-center justify-between text-left text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-900/40 transition-colors"
+        className="w-full px-6 py-4 flex items-center justify-between text-left text-xs font-mono font-semibold text-gray-300 hover:text-white hover:bg-abyss-900/40 transition-colors"
       >
-        <div className="flex items-center space-x-2">
-          <Terminal className="w-4 h-4 text-blue-400" />
-          <span>Raw Diagnostics & Telemetry Inspector</span>
+        <div className="flex items-center space-x-2.5">
+          <Terminal className="w-4 h-4 text-sonar-cyan" />
+          <span className="uppercase tracking-wider">RAW ACOUSTIC TELEMETRY & DIAGNOSTICS STREAM</span>
         </div>
         <div className="flex items-center space-x-2 text-gray-400">
-          <span className="text-[11px] font-mono">JSON</span>
-          {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-abyss-950 border border-abyss-border text-sonar-cyan">
+            JSON_PAYLOAD
+          </span>
+          {isOpen ? <ChevronDown className="w-4 h-4 text-sonar-cyan" /> : <ChevronRight className="w-4 h-4" />}
         </div>
       </button>
 
       {isOpen && (
-        <div className="border-t border-gray-800 bg-[#0B0F19] p-4 relative">
+        <div className="border-t border-abyss-border bg-abyss-950/90 p-4 relative">
           <button
             onClick={handleCopy}
-            className="absolute top-4 right-4 flex items-center space-x-1.5 px-2.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-[11px] font-mono transition-colors"
+            className="absolute top-4 right-4 flex items-center space-x-1.5 px-3 py-1 rounded-md bg-abyss-800 border border-abyss-border hover:border-sonar-cyan text-gray-300 hover:text-white text-[11px] font-mono transition-colors"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
+            {copied ? <Check className="w-3.5 h-3.5 text-sonar-emerald" /> : <Copy className="w-3.5 h-3.5 text-sonar-cyan" />}
+            <span>{copied ? 'COPIED' : 'COPY_RAW'}</span>
           </button>
 
-          <pre className="text-xs text-blue-300 font-mono overflow-x-auto max-h-72 p-2 rounded">
+          <pre className="text-xs text-sonar-cyan/90 font-mono overflow-x-auto max-h-72 p-3 rounded-lg bg-abyss-900/60 border border-abyss-border leading-relaxed">
             {JSON.stringify(details, null, 2)}
           </pre>
         </div>

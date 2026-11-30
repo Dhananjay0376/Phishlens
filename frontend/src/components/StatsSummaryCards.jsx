@@ -1,33 +1,41 @@
 import React from 'react';
-import { ShieldCheck, ShieldAlert, AlertTriangle, Activity } from 'lucide-react';
+import { Waves, AlertOctagon, Flame, Anchor } from 'lucide-react';
 
 export default function StatsSummaryCards({ stats }) {
   if (!stats) return null;
 
   const cards = [
     {
-      label: 'Total Analyzed',
+      code: 'LOG_01',
+      label: 'SURFACE PINGS ANALYZED',
       val: stats.total_scans,
-      icon: Activity,
-      color: 'text-blue-400 bg-blue-500/10 border-blue-500/20'
+      icon: Waves,
+      accent: 'border-cyan-500/30 text-sonar-cyan bg-cyan-500/10',
+      glow: 'shadow-[0_0_20px_rgba(0,242,254,0.06)]'
     },
     {
-      label: 'Phishing Identified',
+      code: 'THREAT_02',
+      label: 'ABYSSAL DECEPTIONS',
       val: stats.phishing_count,
-      icon: ShieldAlert,
-      color: 'text-rose-400 bg-rose-500/10 border-rose-500/20'
+      icon: Flame,
+      accent: 'border-rose-500/30 text-sonar-crimson bg-rose-500/10',
+      glow: 'shadow-[0_0_20px_rgba(255,42,95,0.08)]'
     },
     {
-      label: 'Suspicious Flagged',
+      code: 'ANOMALY_03',
+      label: 'TURBULENT / SUSPICIOUS',
       val: stats.suspicious_count,
-      icon: AlertTriangle,
-      color: 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+      icon: AlertOctagon,
+      accent: 'border-amber-500/30 text-sonar-amber bg-amber-500/10',
+      glow: 'shadow-[0_0_20px_rgba(245,158,11,0.08)]'
     },
     {
-      label: 'Safe Verified',
+      code: 'CLEAR_04',
+      label: 'VERIFIED HAVENS (SAFE)',
       val: stats.safe_count,
-      icon: ShieldCheck,
-      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+      icon: Anchor,
+      accent: 'border-emerald-500/30 text-sonar-emerald bg-emerald-500/10',
+      glow: 'shadow-[0_0_20px_rgba(0,245,160,0.08)]'
     }
   ];
 
@@ -38,14 +46,24 @@ export default function StatsSummaryCards({ stats }) {
         return (
           <div
             key={i}
-            className="bg-[#111827] border border-gray-800 rounded-2xl p-4 flex items-center space-x-3.5"
+            className={`hud-panel hud-corner rounded-xl p-4 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 ${card.glow}`}
           >
-            <div className={`p-2.5 rounded-xl border ${card.color}`}>
-              <Icon className="w-5 h-5" />
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-mono text-[10px] text-gray-500 tracking-wider">
+                [{card.code}]
+              </span>
+              <div className={`p-1.5 rounded-md border ${card.accent}`}>
+                <Icon className="w-4 h-4" />
+              </div>
             </div>
+
             <div>
-              <div className="text-xl font-bold text-white font-mono">{card.val}</div>
-              <div className="text-xs text-gray-400">{card.label}</div>
+              <div className="text-2xl font-bold font-mono tracking-tight text-white mb-0.5">
+                {card.val}
+              </div>
+              <div className="text-[10px] uppercase font-mono tracking-wider text-gray-400">
+                {card.label}
+              </div>
             </div>
           </div>
         );
