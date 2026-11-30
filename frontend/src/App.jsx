@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
+import ObservatoryHeroCanvas from './components/ObservatoryHeroCanvas';
 import StatsSummaryCards from './components/StatsSummaryCards';
 import ScanInput from './components/ScanInput';
 import VerdictGauge from './components/VerdictGauge';
@@ -93,6 +94,19 @@ export default function App() {
     }
   };
 
+  const handleTriggerDemoScan = (scenario) => {
+    if (scenario === 'phish_url') {
+      handleScan({ type: 'url', url: 'http://paypa1-update.tk/login/auth.php' });
+    } else if (scenario === 'phish_email') {
+      handleScan({
+        type: 'email',
+        text: "From: security-alerts@paypa1-update.com\nSubject: URGENT: Verify your PayPal account immediately!\n\nDear Customer, unusual activity was detected. Your account will be suspended within 24 hours. Click here: http://paypa1-verify.tk/login"
+      });
+    } else if (scenario === 'safe_url') {
+      handleScan({ type: 'url', url: 'https://github.com/Dhananjay0376/Phishlens' });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#04070F] text-gray-100 flex flex-col font-sans abyss-grid relative selection:bg-sonar-cyan/30 selection:text-white">
       
@@ -104,48 +118,8 @@ export default function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
         
-        {/* Editorial Atmospheric Hero Banner */}
-        <section className="mb-10 pt-4 pb-8 border-b border-abyss-border/70 relative">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="max-w-2xl">
-              <div className="flex items-center space-x-3 mb-3">
-                <span className="font-mono text-[10px] text-sonar-cyan px-2.5 py-0.5 rounded-full border border-sonar-cyan/30 bg-sonar-cyan/10 uppercase tracking-widest flex items-center space-x-1.5">
-                  <Radio className="w-3 h-3 animate-pulse" />
-                  <span>DEEP-WATER ACOUSTIC INTELLIGENCE</span>
-                </span>
-                <span className="text-[11px] font-mono text-gray-500 tracking-wider">
-                  COORD // 25.2048° N • 55.2708° E
-                </span>
-              </div>
-              
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.08] mb-3">
-                Small Signals. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-sonar-cyan via-teal-200 to-sonar-emerald">
-                  Vast Deceptions.
-                </span>
-              </h1>
-              
-              <p className="font-mono text-xs sm:text-sm text-gray-400 max-w-xl leading-relaxed">
-                Beneath the surface of legitimate communication lies a larger kind of counterfeit. 
-                Dual-vector computer vision & acoustic NLP telemetry to isolate deceptive leviathans in real time.
-              </p>
-            </div>
-
-            {/* Depth & Telemetry Badge */}
-            <div className="hidden lg:flex flex-col items-end text-right font-mono text-xs space-y-1.5 p-4 rounded-xl bg-abyss-card border border-abyss-border backdrop-blur-md">
-              <div className="text-[10px] text-gray-500 uppercase tracking-widest">OBSERVATORY HORIZON</div>
-              <div className="text-sm font-bold text-sonar-cyan tracking-wider flex items-center space-x-2">
-                <span>DEPTH: 0m — 5,000m</span>
-                <Compass className="w-4 h-4 text-sonar-cyan animate-spin-slow" />
-              </div>
-              <div className="text-[10px] text-gray-400">ACOUSTIC SAMPLING: DUAL HYDROPHONE</div>
-              <div className="text-[10px] text-sonar-emerald flex items-center space-x-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-sonar-emerald animate-ping" />
-                <span>MULTIMODAL NEURAL CLASSIFIER READY</span>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* Interactive Atmospheric Hero Artwork Canvas */}
+        <ObservatoryHeroCanvas onTriggerDemoScan={handleTriggerDemoScan} />
 
         {/* KPI Telemetry Cards */}
         <StatsSummaryCards stats={stats} />
