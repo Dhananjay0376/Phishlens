@@ -35,11 +35,27 @@ import FeedbackModal from './components/FeedbackModal';
 
 const BACKGROUND_SCENES = [
   {
+    id: 'phishlens-observatory',
+    name: 'PhishLens Observatory',
+    image: '/art/phishlens-observatory-primary.png',
+    coords: '28.6139° N, 77.2090° E',
+    log: '01 / SURFACE OBSERVATORY',
+    quote: 'A single deceptive email. An entire synthetic ecosystem. Peering through the digital currents.'
+  },
+  {
+    id: 'phishlens-periscope',
+    name: 'Periscope Beacon',
+    image: '/art/phishlens-periscope-secondary.png',
+    coords: '25.2048° N, 55.2708° E',
+    log: '02 / ACOUSTIC BEACON',
+    quote: 'Find the lantern beacon. Transmit acoustic ping.'
+  },
+  {
     id: 'ocean',
     name: 'Atlas Ocean Log',
     image: '/art/highres-ocean-abyss.jpg',
-    coords: '25.2048° N, 55.2708° E',
-    log: '01 / OCEAN RECON',
+    coords: '14.0583° N, 108.2772° E',
+    log: '03 / ABYSSAL TRENCH',
     quote: 'Beneath the surface, a larger kind of counterfeit.'
   },
   {
@@ -47,24 +63,8 @@ const BACKGROUND_SCENES = [
     name: 'Beyond the Tide',
     image: '/art/highres-beyond-the-tide.jpg',
     coords: '37.3346° N, 126.5818° E',
-    log: '02 / ARCHIPELAGO',
+    log: '04 / ARCHIPELAGO',
     quote: 'A place remembered by water. A story still above it.'
-  },
-  {
-    id: 'solitude',
-    name: 'Beauty in Solitude',
-    image: '/art/highres-solitude-reflection.jpg',
-    coords: '14.0583° N, 108.2772° E',
-    log: '03 / MIRROR SURFACE',
-    quote: 'Some of the deepest conversations happen in the quiet.'
-  },
-  {
-    id: 'sanctuary',
-    name: 'Floating Citadel',
-    image: '/art/highres-floating-island.jpg',
-    coords: '08.7832° S, 34.5085° E',
-    log: '04 / VINDSJÄL KEEP',
-    quote: 'Elevation grants early detection of deceptive weather.'
   }
 ];
 
