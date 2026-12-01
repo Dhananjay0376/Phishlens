@@ -453,6 +453,37 @@ export default function App() {
                     />
                   </div>
                 </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/10">
+                  <div className="flex items-center space-x-3">
+                    <label className="block text-[10px] text-gray-400 uppercase tracking-wider">
+                      EMAILS TO SCAN:
+                    </label>
+                    <select
+                      value={maxEmails}
+                      onChange={(e) => setMaxEmails(Number(e.target.value))}
+                      className="bg-black/60 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sonar-cyan cursor-pointer"
+                    >
+                      <option value={1} className="bg-gray-900 text-white">1 Email</option>
+                      <option value={3} className="bg-gray-900 text-white">3 Emails</option>
+                      <option value={5} className="bg-gray-900 text-white">5 Emails</option>
+                      <option value={10} className="bg-gray-900 text-white">10 Emails</option>
+                      <option value={15} className="bg-gray-900 text-white">15 Emails</option>
+                      <option value={20} className="bg-gray-900 text-white">20 Emails</option>
+                      <option value={25} className="bg-gray-900 text-white">25 Emails (Max)</option>
+                    </select>
+                  </div>
+
+                  <label className="flex items-center space-x-2 text-xs text-gray-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={unreadOnly}
+                      onChange={(e) => setUnreadOnly(e.target.checked)}
+                      className="rounded bg-black/60 border-white/20 text-sonar-cyan focus:ring-0 cursor-pointer"
+                    />
+                    <span>Unread Messages Only</span>
+                  </label>
+                </div>
               </div>
             )}
 
