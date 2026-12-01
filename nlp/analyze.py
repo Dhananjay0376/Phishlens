@@ -111,6 +111,12 @@ def analyze_email(text: str, url: str = "") -> dict:
             urgency_score=urgency_score,
             domain_mismatch=domain_mismatch
         )
+        # Confirmed typosquatted URL or brand-impersonating URL+mismatch should not be
+        # dragged down to ~45% by a low text_prob on short emails.
+        if url_features.get("is_typosquatting"):
+            final_score = round(max(final_score, float(url_score)), 4)
+        elif impersonation and domain_mismatch and url_score >= 0.50:
+            final_score = round(min(1.0, max(final_score, url_score * 0.85 + 0.15)), 4)
 
     return {
         "urgency_score": round(float(urgency_score), 4),

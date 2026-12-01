@@ -65,3 +65,20 @@ def test_unlisted_top_domain_lookalike():
     assert spoof["url_suspicion_score"] >= 0.70
 
 
+def test_compound_google_lookalike_and_email_url_floor():
+    from nlp.analyze import analyze_email
+
+    g_lookalike = extract_url_features("https://signin-g00gleaccounts.com")
+    assert g_lookalike["is_typosquatting"] is True
+    assert g_lookalike["url_suspicion_score"] >= 0.85
+
+    email = (
+        "From: billing-notice@app-d0cusign-secure.com\n"
+        "Subject: Action Required: Envelope #8841 expires in 2 hours\n\n"
+        "Your DocuSign agreement requires immediate signature to avoid service suspension.\n"
+        "Review and sign here: https://app-d0cusign-secure.com/review/doc-8841"
+    )
+    res = analyze_email(email, "https://app-d0cusign-secure.com/review/doc-8841")
+    assert res["nlp_phishing_score"] >= 0.80
+
+

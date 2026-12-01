@@ -142,11 +142,26 @@ def _brand_similarity_score(domain: str) -> tuple[str, float]:
             candidates.append(tok.replace("1", "i").translate(_HOMOGLYPH_TRANS))
 
     for cand in candidates:
-        for target_lower, target_label in _BRAND_TARGETS:
-            score = _compute_string_similarity(cand.lower(), target_lower)
-            if score > best_score:
-                best_score = score
-                best_brand = target_label
+        cand_lower = cand.lower()
+        # Strip common auth/service affixes so compound tokens like 'g00gleaccounts'
+        # or 'microsoftonline' match the core brand cleanly.
+        stripped_variants = [cand_lower]
+        for affix in sorted(AUTH_HOST_KEYWORDS | {"accounts", "online", "cloud", "service", "services", "app", "apps"}, key=len, reverse=True):
+            if cand_lower.endswith(affix) and len(cand_lower) - len(affix) >= 4:
+                stripped_variants.append(cand_lower[:-len(affix)])
+            if cand_lower.startswith(affix) and len(cand_lower) - len(affix) >= 4:
+                stripped_variants.append(cand_lower[len(affix):])
+
+        for variant in stripped_variants:
+            for target_lower, target_label in _BRAND_TARGETS:
+                score = _compute_string_similarity(variant, target_lower)
+                if score > best_score:
+                    best_score = score
+                    best_brand = target_label
+                # Embedded brand inside a compound token (e.g. 'google' in 'googleaccounts')
+                if len(target_lower) >= 5 and target_lower in variant and best_score < 0.90:
+                    best_score = 0.90
+                    best_brand = target_label
     return best_brand, round(best_score, 4)
 
 
