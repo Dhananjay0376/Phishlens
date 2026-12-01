@@ -101,3 +101,52 @@ export async function scanGmailInbox({ email, app_password, max_emails = 5, unre
   return res.json();
 }
 
+export async function scanBatch(urls, concurrency = 5) {
+  const res = await fetch(`${API_BASE}/scan/batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ urls, concurrency })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Batch URL scan failed');
+  }
+  return res.json();
+}
+
+export async function scanBatchCsv(file, concurrency = 5) {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${API_BASE}/scan/batch-csv?concurrency=${concurrency}`, {
+    method: 'POST',
+    body: form
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'CSV batch scan failed');
+  }
+  return res.json();
+}
+
+export async function fetchBrands() {
+  const res = await fetch(`${API_BASE}/brands/`);
+  if (!res.ok) throw new Error('Failed to load registered brands');
+  return res.json();
+}
+
+export async function registerBrand({ brandName, portalUrl = '', logoFile = null }) {
+  const form = new FormData();
+  form.append('brand_name', brandName);
+  if (portalUrl) form.append('portal_url', portalUrl);
+  if (logoFile) form.append('logo_file', logoFile);
+  const res = await fetch(`${API_BASE}/brands/register`, {
+    method: 'POST',
+    body: form
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to register custom brand');
+  }
+  return res.json();
+}
+

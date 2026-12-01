@@ -80,6 +80,18 @@ def _match_template_multiscale(
     return best_val, best_loc
 
 
+def _iter_brand_templates() -> dict[str, list[str]]:
+    """Combine built-in BRAND_TEMPLATES with any custom *_logo.png files in BRANDS_DIR."""
+    combined = {k: list(v) for k, v in BRAND_TEMPLATES.items()}
+    known_files = {fname for fnames in combined.values() for fname in fnames}
+    if BRANDS_DIR.exists():
+        for png in BRANDS_DIR.glob("*_logo.png"):
+            if png.name not in known_files:
+                brand_name = png.stem.removesuffix("_logo").replace("_", " ").title()
+                combined.setdefault(brand_name, []).append(png.name)
+    return combined
+
+
 def detect_logos(screenshot_path: str) -> dict:
     """
     Detect brand logos in a screenshot using multi-scale template matching.
@@ -107,7 +119,7 @@ def detect_logos(screenshot_path: str) -> dict:
 
     matches: list[LogoMatch] = []
 
-    for brand, filenames in BRAND_TEMPLATES.items():
+    for brand, filenames in _iter_brand_templates().items():
         best_brand_val = 0.0
         best_brand_loc = None
         best_template = None

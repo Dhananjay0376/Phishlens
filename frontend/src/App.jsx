@@ -6,6 +6,10 @@ import {
   scanCombined,
   scanGmailInbox,
   testGmailConnection,
+  scanBatch,
+  scanBatchCsv,
+  fetchBrands,
+  registerBrand,
   fetchHistory,
   fetchStats
 } from './api/client';
@@ -30,7 +34,8 @@ import {
   ChevronRight,
   Copy,
   Check,
-  MessageSquareQuote
+  MessageSquareQuote,
+  Upload
 } from 'lucide-react';
 import FeedbackModal from './components/FeedbackModal';
 
@@ -91,6 +96,23 @@ export default function App() {
   const [maxEmails, setMaxEmails] = useState(5);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [gmailConnStatus, setGmailConnStatus] = useState(null); // null | { state: 'checking' | 'connected' | 'error', message?: string }
+  const [gmailResults, setGmailResults] = useState([]);
+  const [liveWatch, setLiveWatch] = useState(false);
+  const [lastWatchSync, setLastWatchSync] = useState(null);
+
+  // Batch Triage states
+  const [batchUrlsText, setBatchUrlsText] = useState('');
+  const [batchCsvFile, setBatchCsvFile] = useState(null);
+  const [batchConcurrency, setBatchConcurrency] = useState(5);
+  const [batchResults, setBatchResults] = useState(null);
+
+  // Custom Brand / Portal states
+  const [brandsList, setBrandsList] = useState([]);
+  const [customBrandName, setCustomBrandName] = useState('');
+  const [customPortalUrl, setCustomPortalUrl] = useState('');
+  const [customLogoFile, setCustomLogoFile] = useState(null);
+  const [brandRegisterMsg, setBrandRegisterMsg] = useState(null);
+  const [brandLoading, setBrandLoading] = useState(false);
 
   const activeScene = BACKGROUND_SCENES[activeSceneIdx];
 
@@ -109,13 +131,61 @@ export default function App() {
 
   const refreshData = async () => {
     try {
-      const [s, h] = await Promise.all([fetchStats(), fetchHistory(0, 15)]);
+      const [s, h, b] = await Promise.all([
+        fetchStats(),
+        fetchHistory(0, 15),
+        fetchBrands().catch(() => [])
+      ]);
       setStats(s);
       setHistory(h);
+      setBrandsList(b);
     } catch (err) {
       console.error('Failed refreshing data:', err);
     }
   };
+
+  useEffect(() => {
+    if (!liveWatch || !gmailAddress.trim() || !appPassword.trim()) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const gmailData = await scanGmailInbox({
+          email: gmailAddress.trim(),
+          app_password: appPassword.trim(),
+          max_emails: Number(maxEmails),
+          unread_only: true,
+          scan_links: true
+        });
+        if (!active) return;
+        setLastWatchSync(new Date().toLocaleTimeString());
+        if (gmailData.emails && gmailData.emails.length > 0) {
+          const sorted = [...gmailData.emails].sort((a, b) => b.final_score - a.final_score);
+          setGmailResults(sorted);
+          const top = sorted[0];
+          setCurrentScan({
+            id: top.scan_id,
+            target: `[${top.sender}] ${top.subject}`,
+            scan_type: 'gmail',
+            verdict: top.verdict,
+            final_score: top.final_score,
+            vision_score: top.details?.vision?.visual_phishing_score ?? null,
+            nlp_score: top.details?.nlp?.nlp_phishing_score ?? top.final_score,
+            triggered_signals: top.triggered_signals,
+            details: top.details
+          });
+          await refreshData();
+        }
+      } catch (err) {
+        console.error('Live Gmail Watch poll failed:', err);
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [liveWatch, gmailAddress, appPassword, maxEmails]);
 
   const handleScan = async (payload) => {
     setLoading(true);
@@ -131,6 +201,7 @@ export default function App() {
         const gmailData = await scanGmailInbox(payload.gmail);
         if (gmailData.emails && gmailData.emails.length > 0) {
           const sorted = [...gmailData.emails].sort((a, b) => b.final_score - a.final_score);
+          setGmailResults(sorted);
           const top = sorted[0];
           result = {
             id: top.scan_id,
@@ -143,9 +214,30 @@ export default function App() {
             triggered_signals: top.triggered_signals,
             details: top.details
           };
-          alert(`Gmail Scan Complete: Scanned ${gmailData.scanned_count} emails. Top risk shown.`);
         } else {
+          setGmailResults([]);
           alert('No emails found matching criteria.');
+          return;
+        }
+      } else if (payload.type === 'batch') {
+        const batchData = payload.file
+          ? await scanBatchCsv(payload.file, payload.concurrency)
+          : await scanBatch(payload.urls, payload.concurrency);
+        setBatchResults(batchData);
+        if (batchData.results && batchData.results.length > 0) {
+          const top = batchData.results[0];
+          result = {
+            id: top.scan_id,
+            target: top.target,
+            scan_type: 'url',
+            verdict: top.verdict,
+            final_score: top.final_score,
+            vision_score: top.vision_score,
+            nlp_score: top.nlp_score,
+            triggered_signals: top.triggered_signals,
+            details: {}
+          };
+        } else {
           return;
         }
       }
@@ -199,6 +291,41 @@ export default function App() {
           unread_only: unreadOnly
         }
       });
+    } else if (activeTab === 'batch') {
+      const urls = batchUrlsText
+        .split(/\r?\n/)
+        .map((u) => u.trim())
+        .filter(Boolean);
+      if (batchCsvFile) {
+        handleScan({ type: 'batch', file: batchCsvFile, concurrency: Number(batchConcurrency) });
+      } else if (urls.length > 0) {
+        handleScan({ type: 'batch', urls, concurrency: Number(batchConcurrency) });
+      }
+    }
+  };
+
+  const handleRegisterBrand = async () => {
+    if (!customBrandName.trim()) {
+      setBrandRegisterMsg({ ok: false, text: 'Enter a brand or portal name.' });
+      return;
+    }
+    setBrandLoading(true);
+    setBrandRegisterMsg(null);
+    try {
+      const res = await registerBrand({
+        brandName: customBrandName.trim(),
+        portalUrl: customPortalUrl.trim(),
+        logoFile: customLogoFile
+      });
+      setBrandRegisterMsg({ ok: true, text: res.message });
+      setCustomBrandName('');
+      setCustomPortalUrl('');
+      setCustomLogoFile(null);
+      await refreshData();
+    } catch (err) {
+      setBrandRegisterMsg({ ok: false, text: err.message });
+    } finally {
+      setBrandLoading(false);
     }
   };
 
@@ -403,6 +530,8 @@ export default function App() {
               { id: 'email', label: 'Email Acoustic Payload', icon: Mail },
               { id: 'combined', label: 'Dual-Vector Tether', icon: Layers },
               { id: 'gmail', label: 'Live Gmail Sonar Feed', icon: Inbox },
+              { id: 'batch', label: 'Bulk SOC Triage', icon: Upload },
+              { id: 'brands', label: 'Custom Portals', icon: ShieldCheck },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -572,11 +701,253 @@ export default function App() {
                     />
                     <span>Unread Messages Only</span>
                   </label>
+
+                  <label className="flex items-center space-x-2 text-xs text-sonar-cyan cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={liveWatch}
+                      onChange={(e) => setLiveWatch(e.target.checked)}
+                      className="rounded bg-black/60 border-white/20 text-sonar-cyan focus:ring-0 cursor-pointer"
+                    />
+                    <span>Auto-Watch Incoming Mails (30s)</span>
+                    {liveWatch && (
+                      <span className="text-[10px] text-emerald-300 animate-pulse">
+                        LIVE{lastWatchSync ? ` · ${lastWatchSync}` : ''}
+                      </span>
+                    )}
+                  </label>
                 </div>
+
+                {gmailResults.length > 0 && (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="text-[10px] text-gray-400 uppercase tracking-wider">
+                      SCANNED INBOX TRIAGE ({gmailResults.length} EMAILS — CLICK TO INSPECT)
+                    </div>
+                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                      {gmailResults.map((em) => (
+                        <button
+                          key={em.id}
+                          type="button"
+                          onClick={() =>
+                            setCurrentScan({
+                              id: em.scan_id,
+                              target: `[${em.sender}] ${em.subject}`,
+                              scan_type: 'gmail',
+                              verdict: em.verdict,
+                              final_score: em.final_score,
+                              vision_score: em.details?.vision?.visual_phishing_score ?? null,
+                              nlp_score: em.details?.nlp?.nlp_phishing_score ?? em.final_score,
+                              triggered_signals: em.triggered_signals,
+                              details: em.details
+                            })
+                          }
+                          className="w-full text-left px-3 py-2 rounded-xl bg-black/50 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-3 transition-all cursor-pointer"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs text-white truncate">{em.subject || '(No Subject)'}</div>
+                            <div className="text-[10px] text-gray-400 truncate">
+                              {em.sender} · {em.extracted_urls?.length || 0} link(s)
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2 shrink-0">
+                            <span className="text-[11px] text-gray-300">
+                              {Math.round(em.final_score * 100)}%
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                em.verdict === 'PHISHING'
+                                  ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
+                                  : em.verdict === 'SUSPICIOUS'
+                                  ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                                  : 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
+                              }`}
+                            >
+                              {em.verdict}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'batch' && (
+              <div className="p-4 rounded-2xl bg-black/40 border border-white/20 space-y-4">
+                <div>
+                  <label className="block text-[11px] text-gray-300 tracking-wider uppercase mb-1.5">
+                    REPORTED URLS (ONE PER LINE, UP TO 500)
+                  </label>
+                  <textarea
+                    rows={5}
+                    placeholder={"http://paypa1-update.tk/login\nhttps://github.com\nhttp://m1crosoft-365-auth.xyz/signin"}
+                    value={batchUrlsText}
+                    onChange={(e) => setBatchUrlsText(e.target.value)}
+                    className="w-full bg-black/60 border border-white/20 rounded-xl px-4 py-3 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sonar-cyan"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10">
+                  <div className="flex items-center space-x-3">
+                    <label className="text-[10px] text-gray-400 uppercase tracking-wider">
+                      OR UPLOAD CSV / TXT:
+                    </label>
+                    <input
+                      type="file"
+                      accept=".csv,.txt"
+                      onChange={(e) => setBatchCsvFile(e.target.files?.[0] || null)}
+                      className="text-[11px] text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/20 cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <label className="text-[10px] text-gray-400 uppercase tracking-wider">
+                      CONCURRENCY:
+                    </label>
+                    <select
+                      value={batchConcurrency}
+                      onChange={(e) => setBatchConcurrency(Number(e.target.value))}
+                      className="bg-black/60 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white"
+                    >
+                      <option value={3} className="bg-gray-900">3 Workers</option>
+                      <option value={5} className="bg-gray-900">5 Workers</option>
+                      <option value={10} className="bg-gray-900">10 Workers</option>
+                    </select>
+                  </div>
+                </div>
+
+                {batchResults && (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-gray-300">
+                        Triaged {batchResults.completed}/{batchResults.total} URLs
+                      </span>
+                      <div className="flex items-center space-x-3">
+                        <span className="text-rose-300">PHISHING: {batchResults.phishing_count}</span>
+                        <span className="text-amber-300">SUSPICIOUS: {batchResults.suspicious_count}</span>
+                        <span className="text-emerald-300">SAFE: {batchResults.safe_count}</span>
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                      {batchResults.results.map((item, idx) => (
+                        <button
+                          key={`${item.target}-${idx}`}
+                          type="button"
+                          onClick={() =>
+                            setCurrentScan({
+                              id: item.scan_id,
+                              target: item.target,
+                              scan_type: 'url',
+                              verdict: item.verdict,
+                              final_score: item.final_score,
+                              vision_score: item.vision_score,
+                              nlp_score: item.nlp_score,
+                              triggered_signals: item.triggered_signals,
+                              details: {}
+                            })
+                          }
+                          className="w-full text-left px-3 py-2 rounded-xl bg-black/50 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-3 cursor-pointer"
+                        >
+                          <span className="text-xs text-white truncate flex-1">{item.target}</span>
+                          <div className="flex items-center space-x-2 shrink-0">
+                            <span className="text-[11px] text-gray-300">
+                              {Math.round(item.final_score * 100)}%
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                item.verdict === 'PHISHING'
+                                  ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
+                                  : item.verdict === 'SUSPICIOUS'
+                                  ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                                  : 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
+                              }`}
+                            >
+                              {item.verdict}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'brands' && (
+              <div className="p-4 rounded-2xl bg-black/40 border border-white/20 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">BRAND / PORTAL NAME</label>
+                    <input
+                      type="text"
+                      value={customBrandName}
+                      onChange={(e) => setCustomBrandName(e.target.value)}
+                      placeholder="e.g. Acme Internal Bank"
+                      className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">LEGITIMATE LOGIN URL (OPTIONAL)</label>
+                    <input
+                      type="text"
+                      value={customPortalUrl}
+                      onChange={(e) => setCustomPortalUrl(e.target.value)}
+                      placeholder="https://sso.internal-bank.com/login"
+                      className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-1">LOGO IMAGE PNG (OPTIONAL)</label>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      onChange={(e) => setCustomLogoFile(e.target.files?.[0] || null)}
+                      className="w-full text-[11px] text-gray-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-white/10 file:text-white cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={handleRegisterBrand}
+                    disabled={brandLoading}
+                    className="px-4 py-2 rounded-xl bg-sonar-cyan/20 hover:bg-sonar-cyan/30 border border-sonar-cyan/40 text-sonar-cyan text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    {brandLoading ? 'Registering...' : 'Register Brand / Capture Portal'}
+                  </button>
+                  {brandRegisterMsg && (
+                    <span className={`text-[11px] ${brandRegisterMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      {brandRegisterMsg.text}
+                    </span>
+                  )}
+                </div>
+
+                {brandsList.length > 0 && (
+                  <div className="pt-3 border-t border-white/10">
+                    <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-2">
+                      PROTECTED BRANDS &amp; PORTALS ({brandsList.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {brandsList.map((b) => (
+                        <span
+                          key={b.brand}
+                          className="px-2.5 py-1 rounded-lg bg-black/50 border border-white/15 text-[11px] text-gray-200 flex items-center space-x-1.5"
+                        >
+                          <span>{b.brand}</span>
+                          <span className="text-[9px] text-gray-400">
+                            ({[b.has_logo_template && 'Logo', b.has_reference_screenshot && 'Portal'].filter(Boolean).join('+') || 'None'})
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {/* Transmit Button */}
+            {activeTab !== 'brands' && (
             <div className="pt-2 flex justify-end">
               <button
                 type="submit"
@@ -596,6 +967,7 @@ export default function App() {
                 )}
               </button>
             </div>
+            )}
           </form>
 
         </section>

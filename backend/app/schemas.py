@@ -94,3 +94,45 @@ class GmailScanResponse(BaseModel):
     suspicious_count: int
     safe_count: int
     emails: List[GmailEmailResult]
+
+
+# Batch / High-Volume Triage Schemas
+class BatchScanRequest(BaseModel):
+    urls: List[str] = Field(..., min_length=1, max_length=500, description="List of URLs to scan")
+    concurrency: int = Field(5, ge=1, le=20, description="Max concurrent scans")
+
+
+class BatchScanItemResult(BaseModel):
+    target: str
+    verdict: str
+    final_score: float
+    vision_score: Optional[float] = None
+    nlp_score: Optional[float] = None
+    triggered_signals: List[str] = Field(default_factory=list)
+    scan_id: Optional[int] = None
+    error: Optional[str] = None
+
+
+class BatchScanResponse(BaseModel):
+    total: int
+    completed: int
+    phishing_count: int
+    suspicious_count: int
+    safe_count: int
+    results: List[BatchScanItemResult]
+
+
+# Custom Brand / Internal Portal Schemas
+class BrandInfo(BaseModel):
+    brand: str
+    has_logo_template: bool
+    has_reference_screenshot: bool
+    logo_filename: Optional[str] = None
+    reference_filename: Optional[str] = None
+
+
+class BrandRegisterResponse(BaseModel):
+    brand: str
+    logo_saved: bool
+    reference_saved: bool
+    message: str

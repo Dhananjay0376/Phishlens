@@ -8,14 +8,16 @@ from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
 from backend.db.database import engine, Base
-from backend.app.routers import scan, history, feedback, gmail
+from backend.app.routers import scan, history, feedback, gmail, brands
+from nlp.classifier.model import classifier
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Lifecycle event handler: create database tables on startup."""
+    """Lifecycle event handler: create database tables and load NLP model on startup."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    classifier.load_model()
     yield
     await engine.dispose()
 
@@ -41,6 +43,7 @@ app.include_router(scan.router, prefix=settings.API_V1_STR)
 app.include_router(history.router, prefix=settings.API_V1_STR)
 app.include_router(feedback.router, prefix=settings.API_V1_STR)
 app.include_router(gmail.router, prefix=settings.API_V1_STR)
+app.include_router(brands.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["Health"], status_code=status.HTTP_200_OK)

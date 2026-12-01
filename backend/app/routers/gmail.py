@@ -74,13 +74,14 @@ async def scan_gmail_inbox_endpoint(payload: GmailScanRequest, db: AsyncSession 
     suspicious_count = 0
     safe_count = 0
 
-    # 2. Analyze each email
+    # 2. Analyze each email (whole body + up to 3 extracted links, keeping highest-risk result)
     for item in emails:
         text_content = f"From: {item['sender']}\nSubject: {item['subject']}\n\n{item['body']}"
-        primary_link = item["links"][0] if item["links"] and payload.scan_links else None
+        links_to_scan = item["links"][:3] if (item["links"] and payload.scan_links) else []
 
-        if primary_link:
-            scan_out = await run_combined_analysis(text_content, url=primary_link)
+        if links_to_scan:
+            candidates = [await run_combined_analysis(text_content, url=link) for link in links_to_scan]
+            scan_out = max(candidates, key=lambda r: r.get("final_score", 0.0))
         else:
             scan_out = await run_email_analysis(text_content)
 
