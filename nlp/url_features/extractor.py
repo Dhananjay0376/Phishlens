@@ -6,9 +6,39 @@ Extracts phishing-indicative features from a URL string.
 import os
 import re
 from urllib.parse import urlparse
-from .constants import KNOWN_BRANDS, SUSPICIOUS_TLDS, SPECIAL_CHARS, MAX_SAFE_URL_LENGTH
+from .constants import (
+    KNOWN_BRANDS,
+    BRAND_DOMAINS,
+    TOP_DOMAINS,
+    MULTI_PART_TLDS,
+    AUTH_HOST_KEYWORDS,
+    SUSPICIOUS_TLDS,
+    SPECIAL_CHARS,
+    MAX_SAFE_URL_LENGTH,
+)
 
 _whois_cache: dict[str, int] = {}
+
+_HOMOGLYPH_TRANS = str.maketrans({
+    "0": "o",
+    "1": "l",
+    "3": "e",
+    "4": "a",
+    "5": "s",
+    "7": "t",
+    "8": "b",
+    "@": "a",
+    "$": "s",
+})
+
+# Build normalized brand/domain lookup targets from KNOWN_BRANDS + TOP_DOMAINS
+_BRAND_TARGETS: list[tuple[str, str]] = []
+for _b in KNOWN_BRANDS:
+    _BRAND_TARGETS.append((_b.lower(), _b))
+for _dom in sorted(TOP_DOMAINS):
+    _sld = _dom.split(".")[0].lower()
+    if len(_sld) >= 4 and _sld not in {t[0] for t in _BRAND_TARGETS}:
+        _BRAND_TARGETS.append((_sld, _sld))
 
 
 def _get_domain_age_days(domain: str) -> int:
@@ -57,24 +87,66 @@ def _compute_string_similarity(s1: str, s2: str) -> float:
         return difflib.SequenceMatcher(None, s1, s2).ratio()
 
 
+def _get_registrable_domain(hostname: str) -> str:
+    """Extract the registrable domain (e.g. 'microsoftonline.com' from 'login.microsoftonline.com')."""
+    host = (hostname or "").lower().strip(".")
+    parts = [p for p in host.split(".") if p]
+    if len(parts) <= 2:
+        return host
+    last_two = ".".join(parts[-2:])
+    if last_two in MULTI_PART_TLDS and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return last_two
+
+
+def is_official_domain(hostname: str) -> bool:
+    """Return True if hostname belongs to a known legitimate brand or top domain."""
+    host = (hostname or "").lower().strip(".")
+    if not host:
+        return False
+    reg = _get_registrable_domain(host)
+    return host in TOP_DOMAINS or reg in TOP_DOMAINS
+
+
+def _normalize_homoglyphs(text: str) -> str:
+    """Normalize common visual lookalike characters (0->o, 1->l, rn->m, etc.)."""
+    norm = text.lower().translate(_HOMOGLYPH_TRANS)
+    return norm.replace("rn", "m").replace("vv", "w")
+
+
 def _brand_similarity_score(domain: str) -> tuple[str, float]:
     """
-    Compute max similarity between domain tokens and known brand names.
-    Checks both full base domain and hyphen-delimited tokens (e.g. 'paypa1-update').
+    Compute max similarity between domain tokens and known brand/domain names.
+    Returns ("", 0.0) for verified official domains so legitimate portals aren't penalized.
+    Otherwise checks both raw and homoglyph-normalized tokens against KNOWN_BRANDS & TOP_DOMAINS.
     Returns (closest_brand, similarity_score 0.0-1.0).
     """
+    if is_official_domain(domain):
+        return "", 0.0
+
     best_brand = ""
     best_score = 0.0
-    # Strip subdomains — compare registrable domain part
-    base = domain.split(".")[-2] if domain.count(".") >= 1 else domain
-    candidates = [base] + [p for p in base.split("-") if len(p) >= 3]
+    reg = _get_registrable_domain(domain)
+    # Registrable label without TLD (e.g. 'login-micros0ftonline' or 'paypa1')
+    base = reg.split(".")[0] if "." in reg else reg
+    raw_tokens = [base] + [p for p in re.split(r"[-_.]", domain.lower()) if len(p) >= 3]
+
+    # Include homoglyph-normalized variants (and '1'->'i' fallback for brands like 'microsoft'/'citibank')
+    candidates: list[str] = []
+    for tok in raw_tokens:
+        candidates.append(tok)
+        norm = _normalize_homoglyphs(tok)
+        if norm != tok:
+            candidates.append(norm)
+        if "1" in tok:
+            candidates.append(tok.replace("1", "i").translate(_HOMOGLYPH_TRANS))
 
     for cand in candidates:
-        for brand in KNOWN_BRANDS:
-            score = _compute_string_similarity(cand.lower(), brand.lower())
+        for target_lower, target_label in _BRAND_TARGETS:
+            score = _compute_string_similarity(cand.lower(), target_lower)
             if score > best_score:
                 best_score = score
-                best_brand = brand
+                best_brand = target_label
     return best_brand, round(best_score, 4)
 
 
@@ -134,30 +206,51 @@ def extract_url_features(url: str) -> dict:
         hostname = ""
 
     domain = hostname
+    is_official = is_official_domain(domain)
     age = _get_domain_age_days(domain)
     closest_brand, brand_sim = _brand_similarity_score(domain)
+    is_typosquatting = (not is_official) and (brand_sim >= 0.80)
     special_chars = _count_special_chars(url)
     subdomain_depth = _get_subdomain_depth(hostname)
     suspicious_tld = _is_suspicious_tld(hostname)
     is_ip = _is_ip_address_url(hostname)
     too_long = _is_url_too_long(url)
 
+    host_tokens = set(re.split(r"[-_.]", domain.lower()))
+    has_auth_keyword = bool(host_tokens & AUTH_HOST_KEYWORDS)
+
     # Heuristic suspicion score
     score = 0.0
-    score += brand_sim * 0.35
-    score += min(special_chars / 10, 1.0) * 0.15
-    score += min(subdomain_depth / 3, 1.0) * 0.10
-    score += 0.20 if suspicious_tld else 0.0
-    score += 0.15 if is_ip else 0.0
-    score += 0.05 if too_long else 0.0
-    if age != -1:
-        score += max(0.0, (1.0 - age / 365)) * 0.20
+    if not is_official:
+        if is_typosquatting:
+            # High-confidence brand lookalike / homoglyph attack
+            score += (brand_sim * 0.55) + 0.35
+        else:
+            score += brand_sim * 0.35
+
+        score += min(special_chars / 10, 1.0) * 0.15
+        score += min(subdomain_depth / 3, 1.0) * 0.10
+        score += 0.20 if suspicious_tld else 0.0
+        score += 0.15 if is_ip else 0.0
+        score += 0.05 if too_long else 0.0
+        if has_auth_keyword and ("-" in _get_registrable_domain(domain) or suspicious_tld):
+            score += 0.10
+
+        if age != -1:
+            if age < 30:
+                score += 0.40 + (0.15 if has_auth_keyword else 0.0)
+            elif age < 90:
+                score += 0.30 + (0.10 if has_auth_keyword else 0.0)
+            else:
+                score += max(0.0, (1.0 - age / 365)) * 0.20
 
     return {
         "domain": domain,
         "domain_age_days": age,
         "brand_similarity_score": brand_sim,
         "closest_brand": closest_brand,
+        "is_official_domain": is_official,
+        "is_typosquatting": is_typosquatting,
         "special_char_count": special_chars,
         "subdomain_depth": subdomain_depth,
         "is_suspicious_tld": suspicious_tld,

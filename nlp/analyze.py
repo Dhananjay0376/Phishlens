@@ -91,20 +91,26 @@ def analyze_email(text: str, url: str = "") -> dict:
 
     # 5. URL feature extraction
     url_score = 0.0
+    url_features = {}
     if target_url:
         url_features = extract_url_features(target_url)
         url_score = url_features.get("url_suspicion_score", 0.0)
+        if not impersonation and url_features.get("is_typosquatting") and url_features.get("closest_brand"):
+            impersonation = url_features["closest_brand"].title()
+            domain_mismatch = True
 
     # 6. Model prediction (DistilBERT or rule-based fallback)
-    text_prob = classifier.predict(clean_body)
-
-    # 7. Final synthesized score
-    final_score = calculate_nlp_phishing_score(
-        text_prob=text_prob,
-        url_score=url_score,
-        urgency_score=urgency_score,
-        domain_mismatch=domain_mismatch
-    )
+    if not clean_body.strip() and target_url:
+        # URL-only scan: avoid diluting URL suspicion with empty email-body weights
+        final_score = round(min(max(float(url_score), 0.0), 1.0), 4)
+    else:
+        text_prob = classifier.predict(clean_body)
+        final_score = calculate_nlp_phishing_score(
+            text_prob=text_prob,
+            url_score=url_score,
+            urgency_score=urgency_score,
+            domain_mismatch=domain_mismatch
+        )
 
     return {
         "urgency_score": round(float(urgency_score), 4),

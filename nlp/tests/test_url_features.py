@@ -41,3 +41,27 @@ def test_extract_url_features_composite_score():
     assert legit["url_suspicion_score"] < 0.40
 
 
+def test_official_vs_lookalike_microsoft():
+    official = extract_url_features("https://login.microsoftonline.com")
+    assert official["is_official_domain"] is True
+    assert official["is_typosquatting"] is False
+    assert official["url_suspicion_score"] < 0.10
+
+    lookalike = extract_url_features("https://login-micros0ftonline.com")
+    assert lookalike["is_official_domain"] is False
+    assert lookalike["is_typosquatting"] is True
+    assert lookalike["url_suspicion_score"] >= 0.70
+
+
+def test_unlisted_top_domain_lookalike():
+    # hdfcbank is in TOP_DOMAINS (not in KNOWN_BRANDS)
+    official = extract_url_features("https://netbanking.hdfcbank.com")
+    assert official["is_official_domain"] is True
+    assert official["url_suspicion_score"] == 0.0
+
+    spoof = extract_url_features("https://hdfcbank-1ogin.com")
+    assert spoof["is_official_domain"] is False
+    assert spoof["is_typosquatting"] is True
+    assert spoof["url_suspicion_score"] >= 0.70
+
+
