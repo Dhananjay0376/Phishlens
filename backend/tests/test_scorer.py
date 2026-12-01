@@ -74,3 +74,11 @@ def test_fuse_scores_single_modality():
     res_nlp = fuse_scores({}, nlp_res)
     assert res_nlp["verdict"] == "SAFE"
     assert res_nlp["final_score"] == 0.25
+
+
+def test_fuse_scores_ignores_errored_vision():
+    vision_err = {"visual_phishing_score": 0.0, "error": "Screenshot failed: Timeout"}
+    nlp_res = {"nlp_phishing_score": 0.85, "url_suspicion_score": 0.85}
+    result = fuse_scores(vision_err, nlp_res)
+    assert result["verdict"] == "PHISHING"
+    assert result["final_score"] == 0.85

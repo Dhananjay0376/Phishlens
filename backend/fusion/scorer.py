@@ -25,7 +25,11 @@ def fuse_scores(vision_result: Dict[str, Any], nlp_result: Dict[str, Any]) -> Di
             "triggered_signals": list[str]     # Explainability bullet points
         }
     """
-    has_vision = bool(vision_result and "visual_phishing_score" in vision_result)
+    has_vision = bool(
+        vision_result
+        and "visual_phishing_score" in vision_result
+        and not vision_result.get("error")
+    )
     has_nlp = bool(nlp_result and "nlp_phishing_score" in nlp_result)
 
     vis_score = float(vision_result.get("visual_phishing_score", 0.0)) if has_vision else 0.0

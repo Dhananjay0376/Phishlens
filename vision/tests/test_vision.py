@@ -135,3 +135,18 @@ class TestAnalyzePipeline:
         result = analyze_url("http://unreachable.com")
         assert result["error"] is not None
         assert result["visual_phishing_score"] == 0.0
+
+    def test_dom_brand_mismatch_unlisted_brand(self):
+        from vision.analyze import _detect_dom_brand_mismatch
+        mismatch, brand = _detect_dom_brand_mismatch(
+            "https://acrne-secure-login.com",
+            "Sign in to Acme Corp"
+        )
+        assert mismatch is True
+        assert brand is not None
+
+        no_mismatch, _ = _detect_dom_brand_mismatch(
+            "https://login.microsoftonline.com",
+            "Sign in to your Microsoft account"
+        )
+        assert no_mismatch is False

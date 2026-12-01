@@ -12,9 +12,11 @@ Orchestrates:
 
 import os
 import sys
+import re
 import json
 import argparse
 from pathlib import Path
+from urllib.parse import urlparse
 
 # Allow running from project root
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -24,17 +26,70 @@ from vision.logo_detector.detector import detect_logos
 from vision.form_detector.detector import detect_login_form
 from vision.similarity.scorer import find_best_brand_match
 
+try:
+    from nlp.url_features.extractor import is_official_domain
+    from nlp.url_features.constants import KNOWN_BRANDS
+except ImportError:
+    def is_official_domain(hostname: str) -> bool:
+        return False
+    KNOWN_BRANDS = []
+
 
 # --- Scoring weights ---
 W_LOGO      = 0.35   # Logo detection contributes 35%
 W_FORM      = 0.25   # Login form detection contributes 25%
 W_SIMILARITY = 0.40  # Visual similarity contributes 40%
+W_DOM_MISMATCH = 0.30  # Page title claims a brand not in the URL domain
+
+_GENERIC_TITLE_WORDS = {
+    "account", "accounts", "login", "signin", "sign", "portal", "home",
+    "welcome", "your", "online", "web", "app", "service", "dashboard", "auth",
+}
+
+
+def _detect_dom_brand_mismatch(target_url: str, page_title: str) -> tuple[bool, str | None]:
+    """
+    Compare the rendered page <title> against the URL hostname to catch
+    impersonation of unlisted brands as well as known brands.
+    """
+    if not page_title or not target_url:
+        return False, None
+    hostname = (urlparse(target_url).hostname or "").lower()
+    if not hostname or is_official_domain(hostname):
+        return False, None
+
+    title_lower = page_title.lower()
+    # 1. Check known brands in page title
+    for brand in KNOWN_BRANDS:
+        if brand in title_lower and brand not in hostname:
+            return True, brand.title()
+
+    # 2. Brand-agnostic extraction from common auth title patterns
+    patterns = [
+        r"(?:sign\s*in|log\s*in)\s+to\s+(?:your\s+)?([a-z0-9][a-z0-9\s&.-]{2,24})",
+        r"^([a-z0-9][a-z0-9\s&.-]{2,24})\s*(?:-|–|\||:)\s*(?:sign\s*in|log\s*in|login|account|portal)",
+        r"^([a-z0-9][a-z0-9&.-]{2,20})\s+(?:login|sign\s*in|portal)\b",
+    ]
+    for pat in patterns:
+        m = re.search(pat, title_lower)
+        if m:
+            candidate = m.group(1).strip(" -:|.")
+            first_word = re.split(r"\s+", candidate)[0]
+            if (
+                len(first_word) >= 3
+                and first_word not in _GENERIC_TITLE_WORDS
+                and first_word not in hostname
+            ):
+                return True, candidate.title()
+
+    return False, None
 
 
 def _compute_visual_score(
     logo_confidence: float,
     has_login_form: bool,
-    similarity_score: float
+    similarity_score: float,
+    dom_brand_mismatch: bool = False,
 ) -> float:
     """
     Combine individual signals into a final visual phishing score (0.0–1.0).
@@ -48,7 +103,8 @@ def _compute_visual_score(
     combined = (
         W_LOGO       * logo_score  +
         W_FORM       * form_score  +
-        W_SIMILARITY * sim_score
+        W_SIMILARITY * sim_score   +
+        (W_DOM_MISMATCH if dom_brand_mismatch else 0.0)
     )
     return round(min(combined, 1.0), 4)
 
@@ -82,6 +138,8 @@ def analyze_url(url: str) -> dict:
         "form_fields": [],
         "similarity_score": 0.0,
         "matched_brand": None,
+        "dom_brand_mismatch": False,
+        "dom_claimed_brand": None,
         "visual_phishing_score": 0.0,
         "screenshot_path": None,
         "error": None
@@ -115,12 +173,24 @@ def analyze_url(url: str) -> dict:
     result["matched_brand"] = sim_result.get("matched_brand")
     result["similarity_score"] = sim_result.get("similarity_score", 0.0)
 
-    # Final score
-    result["visual_phishing_score"] = _compute_visual_score(
-        logo_confidence=result["logo_confidence"],
-        has_login_form=result["has_login_form"],
-        similarity_score=result["similarity_score"]
-    )
+    # DOM brand vs URL domain mismatch check
+    final_url = shot.get("final_url") or url
+    page_title = shot.get("page_title") or ""
+    dom_mismatch, claimed_brand = _detect_dom_brand_mismatch(final_url, page_title)
+    result["dom_brand_mismatch"] = dom_mismatch
+    result["dom_claimed_brand"] = claimed_brand
+
+    # Official verified domains should not be flagged for looking like themselves
+    final_host = (urlparse(final_url).hostname or "").lower()
+    if is_official_domain(final_host):
+        result["visual_phishing_score"] = 0.0
+    else:
+        result["visual_phishing_score"] = _compute_visual_score(
+            logo_confidence=result["logo_confidence"],
+            has_login_form=result["has_login_form"],
+            similarity_score=result["similarity_score"],
+            dom_brand_mismatch=dom_mismatch,
+        )
 
     return result
 

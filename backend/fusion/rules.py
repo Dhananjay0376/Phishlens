@@ -25,6 +25,10 @@ def extract_vision_signals(vision_result: Dict[str, Any]) -> List[str]:
     if sim > 0.70:
         signals.append(f"High Visual Similarity ({sim*100:.1f}%) to verified authentic login portal")
 
+    if vision_result.get("dom_brand_mismatch"):
+        claimed = vision_result.get("dom_claimed_brand") or "another brand"
+        signals.append(f"DOM Brand Mismatch: Page title/content claims '{claimed}', which does not match the URL domain")
+
     if vis_score >= 0.70:
         signals.append("High overall visual threat confidence score")
 

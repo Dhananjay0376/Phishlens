@@ -28,7 +28,8 @@ def _safe_analyze_url(url: str) -> Dict[str, Any]:
             "form_fields": [],
             "similarity_score": 0.0,
             "visual_phishing_score": 0.0,
-            "screenshot_path": ""
+            "screenshot_path": "",
+            "error": str(e)
         }
 
 
