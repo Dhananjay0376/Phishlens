@@ -5,6 +5,7 @@ import {
   scanEmail,
   scanCombined,
   scanGmailInbox,
+  testGmailConnection,
   fetchHistory,
   fetchStats
 } from './api/client';
@@ -89,6 +90,7 @@ export default function App() {
   const [appPassword, setAppPassword] = useState('');
   const [maxEmails, setMaxEmails] = useState(5);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [gmailConnStatus, setGmailConnStatus] = useState(null); // null | { state: 'checking' | 'connected' | 'error', message?: string }
 
   const activeScene = BACKGROUND_SCENES[activeSceneIdx];
 
@@ -153,6 +155,29 @@ export default function App() {
       alert(`Scan failed: ${err.message}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTestGmailConnection = async () => {
+    if (!gmailAddress.trim() || !appPassword.trim()) {
+      setGmailConnStatus({ state: 'error', message: 'Enter both Gmail address and 16-char App Password.' });
+      return;
+    }
+    setGmailConnStatus({ state: 'checking', message: 'Verifying IMAP connection...' });
+    try {
+      const res = await testGmailConnection({
+        email: gmailAddress.trim(),
+        app_password: appPassword.trim()
+      });
+      setGmailConnStatus({
+        state: 'connected',
+        message: res.message || 'Connection established'
+      });
+    } catch (err) {
+      setGmailConnStatus({
+        state: 'error',
+        message: err.message || 'Connection failed'
+      });
     }
   };
 
@@ -438,7 +463,10 @@ export default function App() {
                     <input
                       type="email"
                       value={gmailAddress}
-                      onChange={(e) => setGmailAddress(e.target.value)}
+                      onChange={(e) => {
+                        setGmailAddress(e.target.value);
+                        setGmailConnStatus(null);
+                      }}
                       className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
                     />
                   </div>
@@ -447,11 +475,72 @@ export default function App() {
                     <input
                       type="password"
                       value={appPassword}
-                      onChange={(e) => setAppPassword(e.target.value)}
+                      onChange={(e) => {
+                        setAppPassword(e.target.value);
+                        setGmailConnStatus(null);
+                      }}
                       className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white"
                       placeholder="xxxx xxxx xxxx xxxx"
                     />
                   </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-gray-300">
+                  <div>
+                    Generate a 16-digit App Password at{' '}
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sonar-cyan hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>myaccount.google.com/apppasswords</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    {' '}(Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords).
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleTestGmailConnection}
+                    disabled={gmailConnStatus?.state === 'checking'}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] font-mono uppercase tracking-wider transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {gmailConnStatus?.state === 'checking' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Testing Connection...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Radio className="w-3.5 h-3.5 text-sonar-cyan" />
+                        <span>Test Connection</span>
+                      </>
+                    )}
+                  </button>
+
+                  {gmailConnStatus && (
+                    <div
+                      className={`flex items-center space-x-2 text-[11px] px-3 py-1.5 rounded-xl border ${
+                        gmailConnStatus.state === 'connected'
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : gmailConnStatus.state === 'error'
+                          ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                          : 'bg-white/5 border-white/15 text-gray-300'
+                      }`}
+                    >
+                      {gmailConnStatus.state === 'connected' && <ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
+                      {gmailConnStatus.state === 'error' && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+                      {gmailConnStatus.state === 'checking' && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                      <span>
+                        {gmailConnStatus.state === 'connected'
+                          ? `Connection Established (${gmailConnStatus.message})`
+                          : gmailConnStatus.message}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/10">
