@@ -7,27 +7,27 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Cinzel', 'serif'],
-        syne: ['Syne', 'sans-serif'],
-        mono: ['Space Mono', 'monospace'],
-        sans: ['Plus Jakarta Sans', 'sans-serif'],
+        display: ['"Press Start 2P"', 'monospace'],
+        syne: ['Silkscreen', 'monospace'],
+        mono: ['Silkscreen', 'VT323', 'monospace'],
+        sans: ['"Pixelify Sans"', 'Silkscreen', 'sans-serif'],
       },
       colors: {
         abyss: {
-          950: '#04070F',
-          900: '#070D1A',
-          850: '#0B1324',
-          800: '#101C33',
-          700: '#192846',
-          card: 'rgba(11, 19, 36, 0.72)',
-          border: 'rgba(56, 189, 248, 0.12)',
+          950: '#0E0E12',
+          900: '#16161C',
+          850: '#1E1E26',
+          800: '#2A2A34',
+          700: '#3C3C4A',
+          card: 'rgba(24, 24, 30, 0.90)',
+          border: '#4A4A58',
         },
         sonar: {
-          cyan: '#00F2FE',
-          emerald: '#00F5A0',
-          amber: '#F59E0B',
-          crimson: '#FF2A5F',
-          glow: 'rgba(0, 242, 254, 0.15)',
+          cyan: '#55FFFF',
+          emerald: '#55FF55',
+          amber: '#FFAA00',
+          crimson: '#FF5555',
+          glow: 'rgba(85, 255, 85, 0.18)',
         },
         parchment: {
           100: '#F5F2EB',

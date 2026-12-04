@@ -13,114 +13,94 @@ export default function VerdictGauge({ verdict, score, visionScore, nlpScore }) 
 
   const themeColor = isPhish
     ? {
-        border: 'border-rose-500/40',
+        border: 'border-red-500/60',
         text: 'text-sonar-crimson',
-        bg: 'bg-rose-500/10',
-        stroke: '#FF2A5F',
-        glow: 'rgba(255, 42, 95, 0.25)',
+        bg: 'bg-red-950/60',
+        stroke: '#FF5555',
+        blockFill: 'bg-[#FF5555]',
+        glow: 'rgba(255, 85, 85, 0.3)',
         label: 'ABYSSAL DECEPTION DETECTED',
         depthClass: 'HADAL ZONE // CRITICAL',
         artThumb: '/art/ocean-abyss.jpg'
       }
     : isSusp
     ? {
-        border: 'border-amber-500/40',
+        border: 'border-amber-500/60',
         text: 'text-sonar-amber',
-        bg: 'bg-amber-500/10',
-        stroke: '#F59E0B',
-        glow: 'rgba(245, 158, 11, 0.25)',
+        bg: 'bg-amber-950/60',
+        stroke: '#FFAA00',
+        blockFill: 'bg-[#FFAA00]',
+        glow: 'rgba(255, 170, 0, 0.3)',
         label: 'TURBULENT ANOMALY DETECTED',
         depthClass: 'BATHYAL ZONE // SUSPICIOUS',
         artThumb: '/art/solitude-reflection.jpg'
       }
     : {
-        border: 'border-emerald-500/40',
+        border: 'border-emerald-500/60',
         text: 'text-sonar-emerald',
-        bg: 'bg-emerald-500/10',
-        stroke: '#00F5A0',
-        glow: 'rgba(0, 245, 160, 0.25)',
+        bg: 'bg-emerald-950/60',
+        stroke: '#55FF55',
+        blockFill: 'bg-[#55FF55]',
+        glow: 'rgba(85, 255, 85, 0.3)',
         label: 'SURFACE SANCTUARY CONFIRMED',
         depthClass: 'EPIPELAGIC ZONE // CLEAR WATER',
         artThumb: '/art/floating-island.jpg'
       };
 
-  const circumference = 2 * Math.PI * 46;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+  const totalSegments = 20;
+  const filledSegments = Math.round((percentage / 100) * totalSegments);
 
   return (
-    <div className="hud-panel hud-corner rounded-2xl p-6 relative overflow-hidden flex flex-col items-center">
+    <div className="hud-panel hud-corner p-6 relative overflow-hidden flex flex-col items-center">
       
-      {/* Background Periscope Art Watermark */}
+      {/* Background Art Watermark */}
       <div className="absolute inset-0 opacity-15 pointer-events-none">
         <img
           src={themeColor.artThumb}
           alt="Periscope horizon"
-          className="w-full h-full object-cover filter saturate-150 blur-sm scale-110"
+          className="w-full h-full object-cover filter saturate-150 scale-110"
         />
-        <div className="absolute inset-0 bg-[#04070F]/70" />
-      </div>
-
-      {/* Background Sonar Rings */}
-      <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none">
-        <div className="w-64 h-64 border border-sonar-cyan rounded-full animate-ping" style={{ animationDuration: '6s' }} />
-        <div className="w-48 h-48 border border-sonar-cyan rounded-full absolute" />
-        <div className="w-32 h-32 border border-sonar-cyan rounded-full absolute" />
+        <div className="absolute inset-0 bg-[#0E0E12]/80" />
       </div>
 
       {/* Header bar */}
-      <div className="w-full flex items-center justify-between pb-3 border-b border-abyss-border font-mono text-[10px] text-gray-400 relative z-10">
-        <span className="flex items-center space-x-1">
-          <Compass className="w-3 h-3 text-sonar-cyan" />
+      <div className="w-full flex items-center justify-between pb-3 border-b-2 border-black/60 font-mono text-[10px] text-gray-300 relative z-10">
+        <span className="flex items-center space-x-1.5">
+          <Compass className="w-3.5 h-3.5 text-sonar-cyan" />
           <span>ACOUSTIC VERDICT GAUGE</span>
         </span>
-        <span className="text-gray-500 tracking-wider">DEPTH: {depthMeters}m</span>
+        <span className="text-gray-400 tracking-wider">DEPTH: {depthMeters}m</span>
       </div>
 
-      {/* Central Sonar & Gauge Display */}
-      <div className="relative w-44 h-44 flex items-center justify-center my-4 z-10">
-        {/* Radar cross lines */}
-        <div className="absolute w-full h-[1px] bg-cyan-500/15 pointer-events-none" />
-        <div className="absolute h-full w-[1px] bg-cyan-500/15 pointer-events-none" />
-
-        {/* Circular Periscope Reticle image cutout */}
-        <div className="absolute w-32 h-32 rounded-full overflow-hidden opacity-25 border border-sonar-cyan/30 pointer-events-none">
-          <img src={themeColor.artThumb} alt="Reticle target" className="w-full h-full object-cover" />
-        </div>
-
-        <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 110 110">
-          <circle
-            cx="55"
-            cy="55"
-            r="46"
-            stroke="rgba(30, 48, 77, 0.5)"
-            strokeWidth="6"
-            fill="transparent"
-          />
-          <circle
-            cx="55"
-            cy="55"
-            r="46"
-            stroke={themeColor.stroke}
-            strokeWidth="6"
-            strokeDasharray={circumference}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            fill="transparent"
-            className="transition-all duration-1000 ease-out"
-            style={{ filter: `drop-shadow(0 0 8px ${themeColor.glow})` }}
-          />
-        </svg>
-
-        <div className="absolute flex flex-col items-center text-center">
-          <span className="text-4xl font-bold font-mono tracking-tighter text-white">
+      {/* Central Blocky Risk Readout & Segmented Minecraft XP-Style Meter */}
+      <div className="relative w-full flex flex-col items-center justify-center my-5 z-10">
+        <div className="px-6 py-4 bg-[#121218] border-2 border-black shadow-[inset_2px_2px_0_rgba(255,255,255,0.12),inset_-2px_-2px_0_rgba(0,0,0,0.7)] flex flex-col items-center text-center mb-4 w-full">
+          <span className={`text-4xl font-bold font-display tracking-tight ${themeColor.text}`} style={{ textShadow: '3px 3px 0 #000' }}>
             {percentage}%
           </span>
-          <span className="text-[10px] uppercase font-mono tracking-widest text-gray-400 mt-0.5">
+          <span className="text-[10px] uppercase font-mono tracking-widest text-gray-300 mt-2">
             THREAT RISK
           </span>
-          <span className="text-[9px] font-mono text-sonar-cyan/80 mt-1">
+          <span className="text-[9px] font-mono text-sonar-cyan mt-1">
             -{depthMeters} METERS
           </span>
+        </div>
+
+        {/* 20-Segment Minecraft XP / Health Bar */}
+        <div className="w-full p-1.5 bg-[#09090C] border-2 border-[#3C3C4A] grid grid-cols-20 gap-1" style={{ gridTemplateColumns: 'repeat(20, minmax(0, 1fr))' }}>
+          {Array.from({ length: totalSegments }).map((_, idx) => {
+            const active = idx < filledSegments;
+            return (
+              <div
+                key={idx}
+                className={`h-4 border border-black transition-all duration-300 ${
+                  active
+                    ? `${themeColor.blockFill} shadow-[inset_1px_1px_0_rgba(255,255,255,0.45),inset_-1px_-1px_0_rgba(0,0,0,0.4)]`
+                    : 'bg-[#1A1A22]'
+                }`}
+              />
+            );
+          })}
         </div>
       </div>
 
