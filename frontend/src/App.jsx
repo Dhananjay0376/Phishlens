@@ -53,7 +53,7 @@ const BACKGROUND_SCENES = [
   {
     id: 'phishlens-observatory',
     name: 'PhishLens Observatory',
-    image: '/art/phishlens-observatory-primary.png',
+    image: '/art/steampunk-lighthouse-whale-sunset.png',
     coords: '28.6139° N, 77.2090° E',
     log: '01 / SURFACE OBSERVATORY',
     quote: 'A single deceptive email. An entire synthetic ecosystem. Peering through the digital currents.'
