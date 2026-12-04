@@ -75,7 +75,7 @@ export default function VerdictGauge({ verdict, score, visionScore, nlpScore }) 
       {/* Central Blocky Risk Readout & Segmented Minecraft XP-Style Meter */}
       <div className="relative w-full flex flex-col items-center justify-center my-5 z-10">
         <div className="px-6 py-4 bg-[#121218] border-2 border-black shadow-[inset_2px_2px_0_rgba(255,255,255,0.12),inset_-2px_-2px_0_rgba(0,0,0,0.7)] flex flex-col items-center text-center mb-4 w-full">
-          <span className={`text-4xl font-bold font-display tracking-tight ${themeColor.text}`} style={{ textShadow: '3px 3px 0 #000' }}>
+          <span className={`text-4xl font-bold font-mono tracking-tight ${themeColor.text}`} style={{ textShadow: '2px 2px 0 #000' }}>
             {percentage}%
           </span>
           <span className="text-[10px] uppercase font-mono tracking-widest text-gray-300 mt-2">

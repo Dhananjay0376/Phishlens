@@ -7,10 +7,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Press Start 2P"', 'monospace'],
-        syne: ['Silkscreen', 'monospace'],
-        mono: ['Silkscreen', 'VT323', 'monospace'],
-        sans: ['"Pixelify Sans"', 'Silkscreen', 'sans-serif'],
+        display: ['"Press Start 2P"', 'Silkscreen', 'monospace'],
+        syne: ['Silkscreen', 'sans-serif'],
+        mono: ['"Space Mono"', 'monospace'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
       },
       colors: {
         abyss: {
