@@ -24,7 +24,21 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from vision.screenshotter.capture import capture_screenshot
 from vision.logo_detector.detector import detect_logos
 from vision.form_detector.detector import detect_login_form
-from vision.similarity.scorer import find_best_brand_match
+from vision.similarity.scorer import REFERENCE_DB_PATH, find_best_brand_match
+
+CUSTOM_PORTALS_PATH = REFERENCE_DB_PATH.parent / "custom_portals.json"
+
+
+def _is_registered_portal_domain(hostname: str) -> bool:
+    """Check if hostname matches a user-registered legitimate internal portal."""
+    if not hostname or not CUSTOM_PORTALS_PATH.exists():
+        return False
+    try:
+        portals = json.loads(CUSTOM_PORTALS_PATH.read_text(encoding="utf-8"))
+        host = hostname.lower()
+        return any(host == p or host.endswith(f".{p}") for p in portals)
+    except Exception:
+        return False
 
 try:
     from nlp.url_features.extractor import is_official_domain
@@ -55,7 +69,7 @@ def _detect_dom_brand_mismatch(target_url: str, page_title: str) -> tuple[bool, 
     if not page_title or not target_url:
         return False, None
     hostname = (urlparse(target_url).hostname or "").lower()
-    if not hostname or is_official_domain(hostname):
+    if not hostname or is_official_domain(hostname) or _is_registered_portal_domain(hostname):
         return False, None
 
     title_lower = page_title.lower()
@@ -180,9 +194,9 @@ def analyze_url(url: str) -> dict:
     result["dom_brand_mismatch"] = dom_mismatch
     result["dom_claimed_brand"] = claimed_brand
 
-    # Official verified domains should not be flagged for looking like themselves
+    # Official verified domains and registered portals should not be flagged for looking like themselves
     final_host = (urlparse(final_url).hostname or "").lower()
-    if is_official_domain(final_host):
+    if is_official_domain(final_host) or _is_registered_portal_domain(final_host):
         result["visual_phishing_score"] = 0.0
     else:
         result["visual_phishing_score"] = _compute_visual_score(

@@ -4,17 +4,26 @@ Allows security teams to register custom brand logos and internal login portal
 reference screenshots for visual cloning detection.
 """
 
+import asyncio
 import json
 import re
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
 from backend.app.schemas import BrandInfo, BrandRegisterResponse
-from vision.logo_detector.detector import BRANDS_DIR, _iter_brand_templates
-from vision.screenshotter.capture import capture_screenshot_async
+from vision.logo_detector.detector import (
+    BRANDS_DIR,
+    CUSTOM_BRANDS_META_PATH,
+    _iter_brand_templates,
+    _load_custom_brand_names,
+)
+from vision.screenshotter.capture import capture_screenshot
 from vision.similarity.scorer import REFERENCE_DB_PATH, REFERENCE_IMGS_DIR
+
+CUSTOM_PORTALS_PATH = REFERENCE_DB_PATH.parent / "custom_portals.json"
 
 router = APIRouter(prefix="/brands", tags=["Custom Brands"])
 
@@ -74,11 +83,15 @@ async def register_custom_brand(
 
     if logo_file is not None:
         BRANDS_DIR.mkdir(parents=True, exist_ok=True)
-        logo_path = BRANDS_DIR / f"{slug}_logo.png"
+        logo_filename = f"{slug}_logo.png"
+        logo_path = BRANDS_DIR / logo_filename
         content = await logo_file.read()
         if not content:
             raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
         logo_path.write_bytes(content)
+        custom_names = _load_custom_brand_names()
+        custom_names[logo_filename] = clean_name
+        CUSTOM_BRANDS_META_PATH.write_text(json.dumps(custom_names, indent=2), encoding="utf-8")
         logo_saved = True
 
     if portal_url and portal_url.strip():
@@ -88,7 +101,7 @@ async def register_custom_brand(
         REFERENCE_IMGS_DIR.mkdir(parents=True, exist_ok=True)
         ref_filename = f"{slug}_reference.png"
         out_path = str(REFERENCE_IMGS_DIR / ref_filename)
-        cap = await capture_screenshot_async(target_url, out_path)
+        cap = await asyncio.to_thread(capture_screenshot, target_url, out_path)
         if not cap.get("success"):
             raise HTTPException(
                 status_code=400,
@@ -97,6 +110,15 @@ async def register_custom_brand(
         ref_db = _load_ref_db()
         ref_db[clean_name] = ref_filename
         REFERENCE_DB_PATH.write_text(json.dumps(ref_db, indent=2), encoding="utf-8")
+        portal_host = (urlparse(cap.get("final_url") or target_url).hostname or "").lower()
+        if portal_host:
+            portals_db = (
+                json.loads(CUSTOM_PORTALS_PATH.read_text(encoding="utf-8"))
+                if CUSTOM_PORTALS_PATH.exists()
+                else {}
+            )
+            portals_db[portal_host] = clean_name
+            CUSTOM_PORTALS_PATH.write_text(json.dumps(portals_db, indent=2), encoding="utf-8")
         reference_saved = True
 
     return BrandRegisterResponse(

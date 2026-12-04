@@ -4,6 +4,7 @@ Uses OpenCV template matching to detect unauthorized use of brand logos.
 Supports: Microsoft, Google, PayPal, Apple, Amazon, Chase, Netflix, Facebook
 """
 
+import json
 import cv2
 import numpy as np
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Optional
 
 
 BRANDS_DIR = Path(__file__).parent / "brand_templates"
+CUSTOM_BRANDS_META_PATH = BRANDS_DIR / "custom_brands.json"
 
 # Known brands with their template filenames
 BRAND_TEMPLATES = {
@@ -80,14 +82,28 @@ def _match_template_multiscale(
     return best_val, best_loc
 
 
+def _load_custom_brand_names() -> dict[str, str]:
+    """Load filename -> display brand name mapping for custom uploaded logos."""
+    if CUSTOM_BRANDS_META_PATH.exists():
+        try:
+            return json.loads(CUSTOM_BRANDS_META_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
 def _iter_brand_templates() -> dict[str, list[str]]:
     """Combine built-in BRAND_TEMPLATES with any custom *_logo.png files in BRANDS_DIR."""
     combined = {k: list(v) for k, v in BRAND_TEMPLATES.items()}
     known_files = {fname for fnames in combined.values() for fname in fnames}
+    custom_names = _load_custom_brand_names()
     if BRANDS_DIR.exists():
         for png in BRANDS_DIR.glob("*_logo.png"):
             if png.name not in known_files:
-                brand_name = png.stem.removesuffix("_logo").replace("_", " ").title()
+                brand_name = custom_names.get(
+                    png.name,
+                    png.stem.removesuffix("_logo").replace("_", " ").title(),
+                )
                 combined.setdefault(brand_name, []).append(png.name)
     return combined
 
