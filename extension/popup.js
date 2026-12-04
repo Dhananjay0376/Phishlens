@@ -5,13 +5,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const signalsList = document.getElementById('signalsList');
   const rescanBtn = document.getElementById('rescanBtn');
 
-  function scanTab() {
+  function scanTab(force = false) {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (!tabs || tabs.length === 0) return;
       const currentUrl = tabs[0].url;
       urlBox.textContent = currentUrl;
 
-      chrome.runtime.sendMessage({ action: 'scanCurrentUrl', url: currentUrl }, (response) => {
+      chrome.runtime.sendMessage({ action: 'scanCurrentUrl', url: currentUrl, tabId: tabs[0].id, force }, (response) => {
         if (response && response.success) {
           const { verdict, final_score, triggered_signals } = response.data;
           verdictText.textContent = verdict;
@@ -39,6 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  rescanBtn.addEventListener('click', scanTab);
-  scanTab();
+  rescanBtn.addEventListener('click', () => scanTab(true));
+  scanTab(false);
 });

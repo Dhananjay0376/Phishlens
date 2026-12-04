@@ -5,7 +5,12 @@
   "description": "Multi-Modal threat intelligence browser protection powered by Computer Vision & NLP.",
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*"
   ],
   "action": {
     "default_popup": "popup.html",
