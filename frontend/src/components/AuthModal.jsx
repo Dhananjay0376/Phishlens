@@ -30,6 +30,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { emailRedirectTo: window.location.origin },
         });
         if (signUpError) throw signUpError;
         if (data?.session) {
