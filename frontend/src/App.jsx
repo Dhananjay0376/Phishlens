@@ -4,6 +4,7 @@ import {
   scanURL,
   scanEmail,
   scanCombined,
+  scanImage,
   scanGmailInbox,
   testGmailConnection,
   scanBatch,
@@ -36,6 +37,7 @@ import {
   Check,
   MessageSquareQuote,
   Upload,
+  Image,
   LogIn,
   LogOut,
   Cloud
@@ -99,6 +101,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('url'); // 'url' | 'email' | 'combined' | 'gmail'
   const [url, setUrl] = useState('');
   const [emailText, setEmailText] = useState('');
+  const [imageFile, setImageFile] = useState(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [copiedDiag, setCopiedDiag] = useState(false);
 
@@ -265,6 +268,8 @@ export default function App() {
         result = await scanEmail(payload.text);
       } else if (payload.type === 'combined') {
         result = await scanCombined(payload.email_text, payload.url);
+      } else if (payload.type === 'image') {
+        result = await scanImage(payload.file, payload.url);
       } else if (payload.type === 'gmail') {
         const gmailData = await scanGmailInbox(payload.gmail);
         if (gmailData.emails && gmailData.emails.length > 0) {
@@ -384,6 +389,8 @@ export default function App() {
       handleScan({ type: 'email', text: emailText.trim() });
     } else if (activeTab === 'combined') {
       handleScan({ type: 'combined', email_text: emailText.trim(), url: url.trim() || null });
+    } else if (activeTab === 'image' && imageFile) {
+      handleScan({ type: 'image', file: imageFile, url: url.trim() || null });
     } else if (activeTab === 'gmail') {
       handleScan({
         type: 'gmail',
@@ -657,6 +664,7 @@ export default function App() {
               { id: 'url', label: 'URL Hydrophone', icon: Globe },
               { id: 'email', label: 'Email Acoustic Payload', icon: Mail },
               { id: 'combined', label: 'Dual-Vector Tether', icon: Layers },
+              { id: 'image', label: 'Image / Logo Sonar', icon: Image },
               { id: 'gmail', label: 'Live Gmail Sonar Feed', icon: Inbox },
               { id: 'batch', label: 'Bulk SOC Triage', icon: Upload },
               { id: 'brands', label: 'Custom Portals', icon: ShieldCheck },
@@ -694,6 +702,42 @@ export default function App() {
                   onChange={(e) => setUrl(e.target.value)}
                   className="w-full bg-black/40 border border-white/25 rounded-2xl px-5 py-3.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-sonar-cyan focus:ring-1 focus:ring-sonar-cyan transition-all backdrop-blur-sm"
                 />
+              </div>
+            )}
+
+            {activeTab === 'image' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[11px] text-gray-300 tracking-wider uppercase mb-1.5">
+                    UPLOAD SCREENSHOT OR BRAND LOGO IMAGE (PNG, JPG, WEBP)
+                  </label>
+                  <label className="flex items-center justify-between w-full bg-black/40 border border-dashed border-white/30 hover:border-sonar-cyan rounded-2xl px-5 py-4 text-sm text-gray-300 cursor-pointer transition-all">
+                    <span className="truncate">
+                      {imageFile ? `${imageFile.name} (${Math.round(imageFile.size / 1024)} KB)` : 'Choose an image file to inspect for brand logos & login forms...'}
+                    </span>
+                    <span className="ml-3 px-3 py-1 rounded-lg bg-white/15 text-white text-[11px] uppercase tracking-wider shrink-0">
+                      Browse
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-gray-300 tracking-wider uppercase mb-1.5">
+                    SOURCE URL (OPTIONAL — VERIFIES IF DOMAIN IS OFFICIAL)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. https://login.microsoftonline.com (leave blank to test image alone)"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    className="w-full bg-black/40 border border-white/25 rounded-2xl px-5 py-3.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-sonar-cyan focus:ring-1 focus:ring-sonar-cyan transition-all backdrop-blur-sm"
+                  />
+                </div>
               </div>
             )}
 

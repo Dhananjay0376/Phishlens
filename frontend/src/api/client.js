@@ -51,6 +51,23 @@ export async function scanCombined(email_text, url = null) {
   return res.json();
 }
 
+export async function scanImage(file, url = null) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (url && url.trim()) {
+    formData.append('url', url.trim());
+  }
+  const res = await fetch(`${API_BASE}/scan/image`, {
+    method: 'POST',
+    body: formData
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Image scan request failed');
+  }
+  return res.json();
+}
+
 export async function fetchHistory(skip = 0, limit = 20, verdict = null) {
   let url = `${API_BASE}/history/?skip=${skip}&limit=${limit}`;
   if (verdict) url += `&verdict=${verdict}`;

@@ -123,29 +123,14 @@ def _compute_visual_score(
     return round(min(combined, 1.0), 4)
 
 
-def analyze_url(url: str) -> dict:
-    """
-    Full visual analysis of a URL for phishing detection.
-
-    Args:
-        url: Target URL (must include scheme, e.g. https://)
-
-    Returns:
-        {
-            "url": str,
-            "logo_detected": str | None,
-            "logo_confidence": float,
-            "has_login_form": bool,
-            "form_fields": list[str],
-            "similarity_score": float,
-            "matched_brand": str | None,
-            "visual_phishing_score": float,
-            "screenshot_path": str | None,
-            "error": str | None
-        }
-    """
+def _analyze_screenshot(
+    screenshot_path: str,
+    url: str = "",
+    page_title: str = "",
+) -> dict:
+    """Run logo, form, similarity, and domain checks on an existing image."""
     result = {
-        "url": url,
+        "url": url or None,
         "logo_detected": None,
         "logo_confidence": 0.0,
         "has_login_form": False,
@@ -155,48 +140,32 @@ def analyze_url(url: str) -> dict:
         "dom_brand_mismatch": False,
         "dom_claimed_brand": None,
         "visual_phishing_score": 0.0,
-        "screenshot_path": None,
-        "error": None
+        "screenshot_path": screenshot_path,
+        "error": None,
     }
 
-    # Step 1: Screenshot
-    print(f"[1/4] Capturing screenshot: {url}")
-    shot = capture_screenshot(url)
-    if not shot["success"]:
-        result["error"] = f"Screenshot failed: {shot.get('error')}"
-        return result
-
-    screenshot_path = shot["screenshot_path"]
-    result["screenshot_path"] = screenshot_path
-
-    # Step 2: Logo detection
-    print(f"[2/4] Detecting logos...")
+    # Logo detection
     logo_result = detect_logos(screenshot_path)
     result["logo_detected"] = logo_result.get("logo_detected")
     result["logo_confidence"] = logo_result.get("logo_confidence", 0.0)
 
-    # Step 3: Form detection
-    print(f"[3/4] Detecting login forms...")
-    form_result = detect_login_form(url, screenshot_path)
+    # Form detection (CV-only when no URL is provided)
+    form_result = detect_login_form(url or "", screenshot_path)
     result["has_login_form"] = form_result.get("has_login_form", False)
     result["form_fields"] = form_result.get("form_fields", [])
 
-    # Step 4: Visual similarity
-    print(f"[4/4] Computing visual similarity...")
+    # Visual similarity
     sim_result = find_best_brand_match(screenshot_path)
     result["matched_brand"] = sim_result.get("matched_brand")
     result["similarity_score"] = sim_result.get("similarity_score", 0.0)
 
     # DOM brand vs URL domain mismatch check
-    final_url = shot.get("final_url") or url
-    page_title = shot.get("page_title") or ""
-    dom_mismatch, claimed_brand = _detect_dom_brand_mismatch(final_url, page_title)
+    dom_mismatch, claimed_brand = _detect_dom_brand_mismatch(url, page_title)
     result["dom_brand_mismatch"] = dom_mismatch
     result["dom_claimed_brand"] = claimed_brand
 
-    # Official verified domains and registered portals should not be flagged for looking like themselves
-    final_host = (urlparse(final_url).hostname or "").lower()
-    if is_official_domain(final_host) or _is_registered_portal_domain(final_host):
+    final_host = (urlparse(url).hostname or "").lower() if url else ""
+    if final_host and (is_official_domain(final_host) or _is_registered_portal_domain(final_host)):
         result["visual_phishing_score"] = 0.0
     else:
         result["visual_phishing_score"] = _compute_visual_score(
@@ -206,6 +175,56 @@ def analyze_url(url: str) -> dict:
             dom_brand_mismatch=dom_mismatch,
         )
 
+    return result
+
+
+def analyze_image(image_path: str, url: str = "") -> dict:
+    """Visual analysis of a local image/screenshot with optional URL context."""
+    if not os.path.exists(image_path):
+        return {
+            "url": url or None,
+            "logo_detected": None,
+            "logo_confidence": 0.0,
+            "has_login_form": False,
+            "form_fields": [],
+            "similarity_score": 0.0,
+            "matched_brand": None,
+            "dom_brand_mismatch": False,
+            "dom_claimed_brand": None,
+            "visual_phishing_score": 0.0,
+            "screenshot_path": image_path,
+            "error": f"Image not found: {image_path}",
+        }
+    return _analyze_screenshot(image_path, url=url)
+
+
+def analyze_url(url: str) -> dict:
+    """
+    Full visual analysis of a URL for phishing detection.
+    """
+    # Step 1: Screenshot
+    print(f"[1/4] Capturing screenshot: {url}")
+    shot = capture_screenshot(url)
+    if not shot["success"]:
+        return {
+            "url": url,
+            "logo_detected": None,
+            "logo_confidence": 0.0,
+            "has_login_form": False,
+            "form_fields": [],
+            "similarity_score": 0.0,
+            "matched_brand": None,
+            "dom_brand_mismatch": False,
+            "dom_claimed_brand": None,
+            "visual_phishing_score": 0.0,
+            "screenshot_path": None,
+            "error": f"Screenshot failed: {shot.get('error')}",
+        }
+
+    final_url = shot.get("final_url") or url
+    page_title = shot.get("page_title") or ""
+    result = _analyze_screenshot(shot["screenshot_path"], url=final_url, page_title=page_title)
+    result["url"] = url
     return result
 
 

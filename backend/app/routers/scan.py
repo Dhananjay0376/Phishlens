@@ -6,8 +6,8 @@ Handles URL, Email, and Multimodal combined analysis requests.
 import asyncio
 import csv
 import io
-from typing import List
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.db.database import get_db
 from backend.db.crud import create_scan_record
@@ -23,7 +23,8 @@ from backend.app.schemas import (
 from backend.services.orchestrator import (
     run_url_analysis,
     run_email_analysis,
-    run_combined_analysis
+    run_combined_analysis,
+    run_image_analysis
 )
 
 router = APIRouter(prefix="/scan", tags=["Scanning"])
@@ -214,3 +215,42 @@ async def scan_batch_csv_endpoint(
         urls = [line.strip() for line in text.splitlines() if line.strip()]
 
     return await _run_batch_urls(urls[:500], concurrency, db)
+
+
+@router.post("/image", response_model=ScanResponse, status_code=status.HTTP_200_OK)
+async def scan_image_endpoint(
+    file: UploadFile = File(...),
+    url: Optional[str] = Form(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Analyze an uploaded screenshot or logo image (with optional URL context)
+    for brand impersonation, login form elements, and visual similarity.
+    """
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty")
+
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Uploaded file must be an image")
+
+    result = await run_image_analysis(
+        image_bytes=raw_bytes,
+        filename=file.filename or "upload.png",
+        url=url,
+    )
+
+    record = await create_scan_record(
+        db=db,
+        scan_type=result["scan_type"],
+        target=result["target"],
+        final_score=result["final_score"],
+        verdict=result["verdict"],
+        vision_score=result["vision_score"],
+        nlp_score=result["nlp_score"],
+        signals=result["triggered_signals"],
+        details=result["details"],
+    )
+    result["id"] = record.id
+    result["created_at"] = record.created_at
+    return result
